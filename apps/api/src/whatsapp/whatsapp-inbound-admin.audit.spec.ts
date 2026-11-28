@@ -114,6 +114,7 @@ describe('WhatsAppInboundAdminService archive template send', () => {
     const audit = { record: vi.fn().mockResolvedValue(undefined) };
     const cloud = {
       templateLanguageStatuses: vi.fn().mockResolvedValue(null),
+      readCallPermissions: vi.fn().mockResolvedValue(null),
       sendTemplate: vi.fn(),
       sendCallPermissionTemplate: vi.fn().mockResolvedValue({ ok: true, messageId: 'wamid.1' }),
     };

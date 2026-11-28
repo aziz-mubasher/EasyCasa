@@ -9,7 +9,14 @@ import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
 import { AdminAuditService } from '../authority/admin-audit.service';
 import templateCorpus from './intake/EC_WA_templates_v1.json';
-import { callPermissionCatalog, callPermissionTemplate } from './call-permission-templates';
+import {
+  CALL_PERMISSION_ALREADY_ALLOWED,
+  CALL_PERMISSION_RATE_LIMITED,
+  callPermissionCatalog,
+  callPermissionFailureMessage,
+  callPermissionSendDecision,
+  callPermissionTemplate,
+} from './call-permission-templates';
 import { approvedLanguageCodes } from './intake/rules';
 import { redactPreview } from './redact';
 import { WhatsAppCloudClient } from './whatsapp-cloud.client';
@@ -179,13 +186,16 @@ export class WhatsAppLiveInboxService {
     await this.assertApproved(row.name, row.language, row.locale);
     const detail = await this.loadOwn(conversationId);
     if (!detail.whatsappUserId) throw new BadRequestException('this chat has no WhatsApp recipient');
+    const decision = callPermissionSendDecision(await this.cloud.readCallPermissions(detail.whatsappUserId));
+    if (decision === 'already-allowed') throw new BadRequestException(CALL_PERMISSION_ALREADY_ALLOWED);
+    if (decision === 'rate-limited') throw new BadRequestException(CALL_PERMISSION_RATE_LIMITED);
     const send = await this.cloud.sendCallPermissionTemplate({
       phoneE164: detail.whatsappUserId,
       templateName: row.name,
       languageCode: row.language,
     });
     if (!send.ok) {
-      throw new BadRequestException(`whatsapp template failed (${send.message ?? send.reason})`);
+      throw new BadRequestException(callPermissionFailureMessage(send.message, send.reason));
     }
     await this.audit.record({
       actorUserId,

@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
-import { callPermissionMessageBody } from './call-permission-templates';
+import { callPermissionMessageBody, type CallPermissionLive } from './call-permission-templates';
 
 export type WhatsAppSendResult =
   | { ok: true; messageId: string }
@@ -102,6 +102,24 @@ export class WhatsAppCloudClient {
     if (!phoneNumberId || !input.templateName.trim()) return { ok: false, reason: 'not_configured' };
     const url = `https://graph.facebook.com/${this.config.WHATSAPP_GRAPH_VERSION}/${phoneNumberId}/messages`;
     return this.postMessages(url, callPermissionMessageBody(input));
+  }
+
+  /** Current Allow state for one WhatsApp user on the live Easy Casa number. Null if Meta cannot be read. */
+  async readCallPermissions(phoneE164: string): Promise<CallPermissionLive | null> {
+    if (this.config.DEMO_MODE || !this.config.WHATSAPP_TOKEN.trim()) return null;
+    const phoneNumberId = this.config.WHATSAPP_LIVE_PHONE_NUMBER_ID.trim();
+    const user = phoneE164.replace(/^\+/, '');
+    if (!phoneNumberId || !user) return null;
+    const url = `https://graph.facebook.com/${this.config.WHATSAPP_GRAPH_VERSION}/${phoneNumberId}/call_permissions?user_wa_id=${encodeURIComponent(user)}`;
+    try {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${this.config.WHATSAPP_TOKEN}` } });
+      if (!res.ok) return null;
+      return (await res.json()) as CallPermissionLive;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.log.warn(`WhatsApp call permission read failed: ${message}`);
+      return null;
+    }
   }
 
   /** Free-form text inside an open customer-service window (EC-17). No template. */

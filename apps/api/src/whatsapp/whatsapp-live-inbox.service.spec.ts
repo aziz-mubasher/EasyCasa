@@ -6,6 +6,7 @@ import { WhatsAppLiveInboxService, archiveSendsOnLiveNumber } from './whatsapp-l
 function service(overrides?: { key?: string; fetchImpl?: typeof fetch }) {
   const cloud = {
     templateLanguageStatuses: vi.fn().mockResolvedValue(null),
+    readCallPermissions: vi.fn().mockResolvedValue(null),
     sendCallPermissionTemplate: vi.fn().mockResolvedValue({ ok: true, messageId: 'wamid.perm' }),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
