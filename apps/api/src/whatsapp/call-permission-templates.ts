@@ -53,3 +53,28 @@ export function callPermissionCreatePayload(locale: string): {
     ],
   };
 }
+
+/**
+ * Graph /messages body. Allow / Don't allow are already on the approved
+ * template. A send-time `call_permission_request` component is rejected.
+ */
+export function callPermissionMessageBody(input: {
+  phoneE164: string;
+  templateName: string;
+  languageCode: string;
+}): {
+  messaging_product: 'whatsapp';
+  to: string;
+  type: 'template';
+  template: { name: string; language: { code: string } };
+} {
+  return {
+    messaging_product: 'whatsapp',
+    to: input.phoneE164.replace(/^\+/, ''),
+    type: 'template',
+    template: {
+      name: input.templateName,
+      language: { code: input.languageCode },
+    },
+  };
+}

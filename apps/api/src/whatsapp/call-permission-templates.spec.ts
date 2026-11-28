@@ -4,6 +4,7 @@ import {
   CALL_PERMISSION_BODIES,
   callPermissionCatalog,
   callPermissionCreatePayload,
+  callPermissionMessageBody,
   callPermissionTemplate,
 } from './call-permission-templates';
 
@@ -27,6 +28,24 @@ describe('Easy Casa call permission templates', () => {
     expect(body).not.toMatch(/\{\{/);
     expect(body).not.toContain('Banks4All');
     expect(body).toContain('Easy Casa Italia');
+  });
+
+  it('sends the approved template with no extra component', () => {
+    const body = callPermissionMessageBody({
+      phoneE164: '+393793308368',
+      templateName: 'ec_callback_permission',
+      languageCode: 'ur',
+    });
+    expect(body).toEqual({
+      messaging_product: 'whatsapp',
+      to: '393793308368',
+      type: 'template',
+      template: {
+        name: 'ec_callback_permission',
+        language: { code: 'ur' },
+      },
+    });
+    expect(body.template).not.toHaveProperty('components');
   });
 
   it('refuses a language WhatsApp cannot store', () => {
