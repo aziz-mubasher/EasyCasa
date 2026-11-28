@@ -54,6 +54,38 @@ export function callPermissionCreatePayload(locale: string): {
   };
 }
 
+export const CALL_PERMISSION_ALREADY_ALLOWED =
+  'This number already allows WhatsApp calls. No new Allow card is needed.';
+
+export const CALL_PERMISSION_RATE_LIMITED =
+  'WhatsApp will not send another Allow card to this number for 24 hours. A connected call resets that limit.';
+
+export type CallPermissionLive = {
+  permission?: { status?: string };
+  actions?: Array<{ action_name?: string; can_perform_action?: boolean }>;
+};
+
+/** Skip a second Allow card when the person can already be called, or Meta's daily cap is used. */
+export function callPermissionSendDecision(
+  live: CallPermissionLive | null | undefined,
+): 'send' | 'already-allowed' | 'rate-limited' {
+  if (!live) return 'send';
+  const status = String(live.permission?.status || '').toLowerCase();
+  const start = (live.actions || []).find((action) => action.action_name === 'start_call');
+  if ((status === 'permanent' || status === 'temporary') && start?.can_perform_action !== false) {
+    return 'already-allowed';
+  }
+  const ask = (live.actions || []).find((action) => action.action_name === 'send_call_permission_request');
+  if (ask?.can_perform_action === false) return 'rate-limited';
+  return 'send';
+}
+
+export function callPermissionFailureMessage(graphMessage: string | undefined, reason: string): string {
+  const text = graphMessage || reason;
+  if (/138009|limit reached for call permission/i.test(text)) return CALL_PERMISSION_RATE_LIMITED;
+  return `whatsapp template failed (${text})`;
+}
+
 /**
  * Graph /messages body. Allow / Don't allow are already on the approved
  * template. A send-time `call_permission_request` component is rejected.

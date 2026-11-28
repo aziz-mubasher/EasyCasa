@@ -55,9 +55,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const errorBody = payload.message ?? message;
+    const messageText = typeof errorBody === 'string' ? errorBody : undefined;
 
     res.status(status).json({
       statusCode: status,
+      ...(messageText ? { message: messageText } : {}),
       error: errorBody,
       ...(payload.code ? { code: payload.code } : {}),
       ...(retryAfter != null ? { retryAfterSeconds: retryAfter } : {}),

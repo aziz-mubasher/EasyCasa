@@ -20,7 +20,13 @@ import { maskWaId, redactPreview } from './redact';
 import { waHandleFor } from './wa-handle';
 import { toE164 } from './whatsapp-inbound.service';
 import { WhatsAppCloudClient } from './whatsapp-cloud.client';
-import { callPermissionTemplate } from './call-permission-templates';
+import {
+  CALL_PERMISSION_ALREADY_ALLOWED,
+  CALL_PERMISSION_RATE_LIMITED,
+  callPermissionFailureMessage,
+  callPermissionSendDecision,
+  callPermissionTemplate,
+} from './call-permission-templates';
 import { WhatsAppLiveInboxService, archiveSendsOnLiveNumber } from './whatsapp-live-inbox.service';
 import { WaPresenceService } from './wa-presence';
 import { WhatsAppJourneyService } from './whatsapp-journey.service';
@@ -732,13 +738,16 @@ export class WhatsAppInboundAdminService {
     if (approved && approved.length > 0 && !approved.includes(row.language)) {
       throw new BadRequestException('template not approved in this language');
     }
+    const decision = callPermissionSendDecision(await this.cloud.readCallPermissions(toE164(waId)));
+    if (decision === 'already-allowed') throw new BadRequestException(CALL_PERMISSION_ALREADY_ALLOWED);
+    if (decision === 'rate-limited') throw new BadRequestException(CALL_PERMISSION_RATE_LIMITED);
     const send = await this.cloud.sendCallPermissionTemplate({
       phoneE164: toE164(waId),
       templateName: row.name,
       languageCode: row.language,
     });
     if (!send.ok) {
-      throw new BadRequestException(`whatsapp template failed (${send.message ?? send.reason})`);
+      throw new BadRequestException(callPermissionFailureMessage(send.message, send.reason));
     }
     const providerMessageId = send.messageId;
     const sentAt = new Date();

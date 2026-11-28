@@ -60,7 +60,7 @@ describe('AllExceptionsFilter', () => {
     captured.length = 0;
     const res = await request(app.getHttpServer()).get('/x/client');
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ statusCode: 400 });
+    expect(res.body).toMatchObject({ statusCode: 400, message: 'bad input', error: 'bad input' });
     expect(res.body.timestamp).toBeTruthy();
     expect(captured).toHaveLength(0);
   });

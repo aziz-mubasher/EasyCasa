@@ -4,8 +4,11 @@ import {
   CALL_PERMISSION_BODIES,
   callPermissionCatalog,
   callPermissionCreatePayload,
+  callPermissionFailureMessage,
   callPermissionMessageBody,
+  callPermissionSendDecision,
   callPermissionTemplate,
+  CALL_PERMISSION_RATE_LIMITED,
 } from './call-permission-templates';
 
 describe('Easy Casa call permission templates', () => {
@@ -46,6 +49,22 @@ describe('Easy Casa call permission templates', () => {
       },
     });
     expect(body.template).not.toHaveProperty('components');
+  });
+
+  it('does not send another Allow card when the person can already be called', () => {
+    expect(callPermissionSendDecision({
+      permission: { status: 'permanent' },
+      actions: [
+        { action_name: 'send_call_permission_request', can_perform_action: false },
+        { action_name: 'start_call', can_perform_action: true },
+      ],
+    })).toBe('already-allowed');
+    expect(callPermissionSendDecision({
+      permission: { status: 'no_permission' },
+      actions: [{ action_name: 'send_call_permission_request', can_perform_action: false }],
+    })).toBe('rate-limited');
+    expect(callPermissionSendDecision(null)).toBe('send');
+    expect(callPermissionFailureMessage('(#138009) Limit reached', 'api_error')).toBe(CALL_PERMISSION_RATE_LIMITED);
   });
 
   it('refuses a language WhatsApp cannot store', () => {
