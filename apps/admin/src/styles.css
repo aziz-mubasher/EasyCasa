@@ -55,6 +55,10 @@ body {
   overflow: hidden;
 }
 
+.shell--nav-collapsed {
+  grid-template-columns: 44px 1fr;
+}
+
 /* WhatsApp Web layout: lock the viewport so only list + thread panes scroll. */
 html:has(.shell--wa),
 html:has(.shell--wa) body,
@@ -152,6 +156,42 @@ html:has(.shell--wa) #root {
   padding: 4px 10px 22px;
   position: relative;
   z-index: 1;
+}
+
+.nav-toggle,
+.nav-reveal {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nav-toggle:hover,
+.nav-reveal:hover {
+  background: var(--surface-2);
+}
+
+.shell--nav-collapsed .sidebar {
+  padding: 12px 6px;
+  align-items: center;
+}
+
+.shell--nav-collapsed .brand {
+  padding: 4px 0 0;
+  justify-content: center;
+}
+
+.nav-reveal {
+  display: none;
 }
 
 .brand__mark {
@@ -645,12 +685,49 @@ select {
   line-height: 1.4;
 }
 
+.wa-message__meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  margin-top: 0.15rem;
+}
+
 .wa-message__time {
   display: block;
   text-align: right;
   font-size: 0.68rem;
   color: var(--muted);
   margin-top: 0.2rem;
+}
+
+.wa-message__meta .wa-message__time {
+  display: inline;
+  margin-top: 0;
+}
+
+.wa-ticks {
+  display: inline-flex;
+  color: #8ea0ae;
+  line-height: 0;
+}
+
+.wa-ticks--read {
+  color: #53bdeb;
+}
+
+.wa-ticks--failed {
+  color: var(--danger);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.ecwa__bubble--out .wa-ticks {
+  color: rgba(243, 237, 225, 0.62);
+}
+
+.ecwa__bubble--out .wa-ticks--read {
+  color: #53bdeb;
 }
 
 .wa-preview {
@@ -1594,6 +1671,25 @@ select {
     height: auto;
     min-height: 100dvh;
     overflow: visible;
+  }
+
+  .shell--nav-collapsed,
+  .shell--wa.shell--nav-collapsed {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .shell--nav-collapsed .sidebar {
+    display: none;
+  }
+
+  .shell--nav-collapsed .nav-reveal {
+    display: inline-flex;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 30;
+    background: var(--surface);
   }
 
   .shell--wa {

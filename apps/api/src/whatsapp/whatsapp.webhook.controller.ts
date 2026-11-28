@@ -99,6 +99,7 @@ export class WhatsAppWebhookController {
     }
 
     if (sig6605 && this.ecConsultWebhook.payloadTargets6605(payload)) {
+      await this.whatsapp.ingestStatusPayload(payload);
       void this.ecConsultWebhook.ingest(payload).catch((err) => {
         this.log.warn(`ec-consult ingest failed: ${String(err)}`);
       });

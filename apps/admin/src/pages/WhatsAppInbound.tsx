@@ -79,6 +79,7 @@ const TimelineItemSchema = z.object({
   createdAt: z.string().nullable(),
   source: z.enum(['auto_ack', 'operator', 'journey', 'intake']).nullable(),
   actorUserId: z.string().nullable(),
+  deliveryStatus: z.enum(['sent', 'delivered', 'read', 'failed']).nullable().optional(),
 });
 
 const DetailSchema = z.object({
@@ -125,6 +126,43 @@ const DetailSchema = z.object({
 type Thread = z.infer<typeof ThreadSchema>;
 type WindowState = Thread['windowState'];
 type TimelineItem = z.infer<typeof TimelineItemSchema>;
+
+function DeliveryTicks({ status }: { status: 'sent' | 'delivered' | 'read' | 'failed' }) {
+  if (status === 'failed') {
+    return (
+      <span className="wa-ticks wa-ticks--failed" title="Not delivered" aria-label="Not delivered">
+        !
+      </span>
+    );
+  }
+  const seen = status === 'read';
+  const delivered = status === 'delivered' || seen;
+  const label = seen ? 'Seen' : delivered ? 'Delivered' : 'Sent';
+  return (
+    <span className={`wa-ticks${seen ? ' wa-ticks--read' : ''}`} title={label} aria-label={label}>
+      <svg viewBox="0 0 18 12" width="16" height="11" aria-hidden="true">
+        <path
+          d="M1.2 6.2 L4.4 9.3 L9.2 3.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {delivered ? (
+          <path
+            d="M6.2 6.2 L9.4 9.3 L16.4 1.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+      </svg>
+    </span>
+  );
+}
 
 function WindowCountdown({
   state,
@@ -236,6 +274,7 @@ export function WhatsAppInbound() {
       );
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: 8_000,
   });
 
   const canned = useQuery({
@@ -706,9 +745,14 @@ export function WhatsAppInbound() {
                           )}
                         </div>
                       ) : null}
-                      <time className="wa-message__time mono tabular-nums" dateTime={m.at}>
-                        {formatClock(m.at)}
-                      </time>
+                      <div className="wa-message__meta">
+                        <time className="wa-message__time mono tabular-nums" dateTime={m.at}>
+                          {formatClock(m.at)}
+                        </time>
+                        {m.direction === 'outbound' ? (
+                          <DeliveryTicks status={m.deliveryStatus ?? 'sent'} />
+                        ) : null}
+                      </div>
                     </li>
                     );
                   })}

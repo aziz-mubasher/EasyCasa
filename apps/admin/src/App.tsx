@@ -188,6 +188,18 @@ export function App() {
   })();
   const [view, setView] = useState<View>(initialView);
   const [alertCount, setAlertCount] = useState(0);
+  const [navOpen, setNavOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return window.localStorage.getItem('ec-admin-nav') !== 'hidden';
+  });
+
+  function toggleNav() {
+    setNavOpen((open) => {
+      const next = !open;
+      window.localStorage.setItem('ec-admin-nav', next ? 'open' : 'hidden');
+      return next;
+    });
+  }
 
   const activeView = allowedNav.some((n) => n.key === view)
     ? view
@@ -216,21 +228,36 @@ export function App() {
 
   return (
     <LoginGate>
-      <div className={`shell${activeView === 'whatsapp' ? ' shell--wa' : ''}`}>
+      <div className={`shell${activeView === 'whatsapp' ? ' shell--wa' : ''}${navOpen ? '' : ' shell--nav-collapsed'}`}>
         <aside className="sidebar">
           <div className="brand">
-            <BrandMark />
-            <div className="brand__text">
-              <span className="brand__name">EasyCasa</span>
-              <span className="brand__tag">Back office</span>
-            </div>
+            <button
+              type="button"
+              className="nav-toggle"
+              aria-expanded={navOpen}
+              aria-label={navOpen ? 'Hide menu' : 'Show menu'}
+              onClick={toggleNav}
+            >
+              <span aria-hidden="true">{navOpen ? '‹' : '›'}</span>
+            </button>
+            {navOpen ? (
+              <>
+                <BrandMark />
+                <div className="brand__text">
+                  <span className="brand__name">EasyCasa</span>
+                  <span className="brand__tag">Back office</span>
+                </div>
+              </>
+            ) : null}
           </div>
-          {isAuthenticated ? (
+          {navOpen && isAuthenticated ? (
             <button type="button" className="nav-item" onClick={() => void signOut()}>
               <span className="nav-item__label">Sign out</span>
               <span className="nav-item__hint">End session</span>
             </button>
           ) : null}
+          {navOpen ? (
+          <>
           <nav className="sidebar__nav" aria-label="Back office">
             {allowedNav.map((n) => (
               <button
@@ -249,7 +276,14 @@ export function App() {
             {isAuthenticated ? <WhatsAppPresence onCount={setAlertCount} /> : null}
             <BuildMarker />
           </div>
+          </>
+          ) : null}
         </aside>
+        {!navOpen ? (
+          <button type="button" className="nav-reveal" aria-label="Show menu" onClick={toggleNav}>
+            <span aria-hidden="true">›</span>
+          </button>
+        ) : null}
         <main className="content">
           {activeView ? (
             VIEWS[activeView]

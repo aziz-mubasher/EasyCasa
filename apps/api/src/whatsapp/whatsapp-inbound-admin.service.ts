@@ -357,6 +357,7 @@ export class WhatsAppInboundAdminService {
       .select({
         id: waThreadOutbound.id,
         providerMessageId: waThreadOutbound.providerMessageId,
+        deliveryStatus: waThreadOutbound.deliveryStatus,
         body: waThreadOutbound.body,
         source: waThreadOutbound.source,
         actorUserId: waThreadOutbound.actorUserId,
@@ -420,6 +421,7 @@ export class WhatsAppInboundAdminService {
       createdAt: string | null;
       source: 'auto_ack' | 'operator' | 'journey' | 'intake' | null;
       actorUserId: string | null;
+      deliveryStatus: 'sent' | 'delivered' | 'read' | 'failed' | null;
     };
 
     const inboundItems: TimelineItem[] = page.map((r) => ({
@@ -438,6 +440,7 @@ export class WhatsAppInboundAdminService {
       createdAt: r.createdAt.toISOString(),
       source: null,
       actorUserId: null,
+      deliveryStatus: null,
     }));
 
     const outboundItems: TimelineItem[] = outbound.map((r) => ({
@@ -463,6 +466,12 @@ export class WhatsAppInboundAdminService {
               ? ('intake' as const)
               : ('auto_ack' as const),
       actorUserId: r.actorUserId,
+      deliveryStatus:
+        r.deliveryStatus === 'delivered' ||
+        r.deliveryStatus === 'read' ||
+        r.deliveryStatus === 'failed'
+          ? r.deliveryStatus
+          : 'sent',
     }));
 
     const items = [...inboundItems, ...outboundItems].sort((a, b) => {
