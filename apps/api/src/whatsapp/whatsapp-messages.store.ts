@@ -3,7 +3,8 @@ import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/drizzle';
-import { viewings, whatsappMessages } from '../db/schema';
+import { viewings, waThreadOutbound, whatsappMessages } from '../db/schema';
+import { promoteDeliveryStatus } from './delivery-status';
 import type { WhatsAppSendResult } from './whatsapp-cloud.client';
 
 export type WhatsAppRelatedType = 'viewing' | 'enquiry' | 'otp';
@@ -66,6 +67,29 @@ export class WhatsAppMessagesStore {
     } catch (err) {
       this.log.warn(
         `whatsapp_messages status update failed id=${providerMessageId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    await this.applyOutboundDelivery(providerMessageId, status);
+  }
+
+  /** Same Meta receipt, on the operator thread row. Does not downgrade read → delivered. */
+  private async applyOutboundDelivery(providerMessageId: string, status: string): Promise<void> {
+    try {
+      const [row] = await this.db
+        .select({ deliveryStatus: waThreadOutbound.deliveryStatus })
+        .from(waThreadOutbound)
+        .where(eq(waThreadOutbound.providerMessageId, providerMessageId))
+        .limit(1);
+      if (!row) return;
+      const next = promoteDeliveryStatus(row.deliveryStatus, status);
+      if (!next) return;
+      await this.db
+        .update(waThreadOutbound)
+        .set({ deliveryStatus: next })
+        .where(eq(waThreadOutbound.providerMessageId, providerMessageId));
+    } catch (err) {
+      this.log.warn(
+        `wa_thread_outbound status update failed id=${providerMessageId}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

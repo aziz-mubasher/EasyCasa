@@ -23,6 +23,7 @@ describe('WhatsAppWebhookController (EC-17 signature)', () => {
   let whatsapp: {
     verifyWebhookSignature: ReturnType<typeof vi.fn>;
     ingestWebhookPayload: ReturnType<typeof vi.fn>;
+    ingestStatusPayload: ReturnType<typeof vi.fn>;
     handleInboundAfterPersist: ReturnType<typeof vi.fn>;
   };
   let controller: WhatsAppWebhookController;
@@ -31,6 +32,7 @@ describe('WhatsAppWebhookController (EC-17 signature)', () => {
     whatsapp = {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
       ingestWebhookPayload: vi.fn().mockResolvedValue([]),
+      ingestStatusPayload: vi.fn().mockResolvedValue(undefined),
       handleInboundAfterPersist: vi.fn().mockResolvedValue(undefined),
     };
   });
@@ -112,5 +114,22 @@ describe('WhatsAppWebhookController (EC-17 signature)', () => {
     await controller.receive(req(raw), sign(raw));
     await Promise.resolve();
     expect(whatsapp.handleInboundAfterPersist).toHaveBeenCalledWith(['id-1']);
+  });
+
+  it('records delivery receipts on the 6605 line before consult ingest', async () => {
+    ecConsult.verify6605Signature.mockReturnValue(true);
+    ecConsult.payloadTargets6605.mockReturnValue(true);
+    controller = new WhatsAppWebhookController(
+      whatsapp as unknown as WhatsAppService,
+      hub as never,
+      ecConsult as never,
+      { WHATSAPP_APP_SECRET: '', WHATSAPP_6605_APP_SECRET: SECRET, WHATSAPP_VERIFY_TOKEN: 'v' } as never,
+    );
+    const raw = Buffer.from('{"entry":[{"changes":[{"value":{"statuses":[{"id":"wamid.1","status":"read"}]}}]}]}');
+    const res = await controller.receive(req(raw), sign(raw));
+    expect(res).toEqual({ received: true });
+    expect(whatsapp.ingestStatusPayload).toHaveBeenCalledOnce();
+    expect(whatsapp.ingestWebhookPayload).not.toHaveBeenCalled();
+    expect(ecConsult.ingest).toHaveBeenCalledOnce();
   });
 });

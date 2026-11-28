@@ -666,6 +666,7 @@ export const waThreadOutbound = pgTable(
     waId: text('wa_id').notNull(),
     waHandle: text('wa_handle'),
     providerMessageId: text('provider_message_id'),
+    deliveryStatus: text('delivery_status').notNull().default('sent'),
     body: text('body').notNull(),
     originalBody: text('original_body'),
     machineTranslated: boolean('machine_translated').notNull().default(false),
