@@ -833,7 +833,7 @@ export const waAlertAudit = pgTable('wa_alert_audit', {
   sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** K EC 7.4 — operator canned replies (API Hub). */
+/** K EC 7.4 — operator canned replies (API Hub). EC-CALL-AI-LINK-1 seeds twelve /call-ai locales. */
 export const waCannedReplies = pgTable('wa_canned_replies', {
   id: uuid('id').primaryKey().defaultRandom(),
   title: text('title').notNull(),

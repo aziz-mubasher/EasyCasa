@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, NotFoundException, Param, Post, Query } 
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
+import { WA_CANNED_LOCALES } from '@easycasa/shared';
+
 import { RequiresCapability } from '../auth/capability.decorator';
 import { WhatsAppHubService } from './whatsapp-hub.service';
 
@@ -17,7 +19,7 @@ class CannedBody {
   body!: string;
 
   @IsOptional()
-  @IsIn(['it', 'en', 'es', 'ur', 'hi'])
+  @IsIn(WA_CANNED_LOCALES)
   locale?: string;
 }
 

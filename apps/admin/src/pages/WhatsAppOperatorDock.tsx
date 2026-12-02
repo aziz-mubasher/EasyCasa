@@ -1,15 +1,16 @@
 import React from 'react';
 import {
-  WA_AI_LOCALE_LABEL,
-  WA_AI_LOCALES,
   WA_OPERATOR_TEMPLATES,
+  WA_REPLY_DOCK_LABEL,
+  WA_REPLY_DOCK_LOCALES,
+  isWaAiLocale,
   isWaOperatorLocale,
-  parseWaAiLocale,
-  parseWaOperatorLocale,
+  parseWaReplyDockLocale,
   resolveCallInviteName,
-  waAiTextDirection,
   waOperatorTemplateBody,
+  waReplyDockTextDirection,
   type WaAiLocale,
+  type WaReplyDockLocale,
 } from '@easycasa/shared';
 
 type CustomCanned = {
@@ -53,20 +54,21 @@ export function WhatsAppOperatorDock({
   onTranslateLatest: () => void;
 }) {
   const clientName = resolveCallInviteName({ formName, whatsappName });
-  const [locale, setLocale] = React.useState<WaAiLocale>(() => parseWaAiLocale(contactLanguage));
+  const [locale, setLocale] = React.useState<WaReplyDockLocale>(() =>
+    parseWaReplyDockLocale(contactLanguage),
+  );
   const [prompt, setPrompt] = React.useState('');
   const [aiOpen, setAiOpen] = React.useState(false);
 
   React.useEffect(() => {
-    setLocale(parseWaAiLocale(contactLanguage));
+    setLocale(parseWaReplyDockLocale(contactLanguage));
   }, [contactLanguage]);
 
-  const dir = waAiTextDirection(locale);
-  const cannedLocale = isWaOperatorLocale(locale) ? locale : null;
-  const saved = cannedLocale
-    ? customCanned.filter((c) => parseWaOperatorLocale(c.locale) === cannedLocale)
-    : [];
-  const languageName = WA_AI_LOCALE_LABEL[locale];
+  const dir = waReplyDockTextDirection(locale);
+  const operatorLocale = isWaOperatorLocale(locale) ? locale : null;
+  const saved = customCanned.filter((c) => c.locale === locale);
+  const languageName = WA_REPLY_DOCK_LABEL[locale];
+  const claudeCanDraft = isWaAiLocale(locale);
 
   function insert(body: string) {
     onReplyText(body);
@@ -80,7 +82,7 @@ export function WhatsAppOperatorDock({
 
   function draft() {
     const next = prompt.trim();
-    if (!next || !aiEnabled || aiBusy) return;
+    if (!next || !aiEnabled || aiBusy || !isWaAiLocale(locale)) return;
     onCompose(next, locale);
   }
 
@@ -89,23 +91,27 @@ export function WhatsAppOperatorDock({
       <div className="ecwa__dock-bar">
         <label className="ecwa__lang-select">
           <span className="ec-sr-only">Reply language</span>
-          <select value={locale} onChange={(e) => setLocale(parseWaAiLocale(e.target.value))} aria-label="Reply language">
-            {WA_AI_LOCALES.map((code) => (
-              <option key={code} value={code}>{WA_AI_LOCALE_LABEL[code]}</option>
+          <select
+            value={locale}
+            onChange={(e) => setLocale(parseWaReplyDockLocale(e.target.value))}
+            aria-label="Reply language"
+          >
+            {WA_REPLY_DOCK_LOCALES.map((code) => (
+              <option key={code} value={code}>{WA_REPLY_DOCK_LABEL[code]}</option>
             ))}
           </select>
         </label>
       <div className="ecwa__dock-templates" aria-label="Quick replies">
-        {cannedLocale
+        {operatorLocale
           ? WA_OPERATOR_TEMPLATES.map((t) => {
           const body =
             t.id === 'call'
-              ? waOperatorTemplateBody('call', cannedLocale, { name: clientName })
-              : t.body[cannedLocale];
+              ? waOperatorTemplateBody('call', operatorLocale, { name: clientName })
+              : t.body[operatorLocale];
           return (
             <TemplateChip
               key={t.id}
-              title={t.title[cannedLocale]}
+              title={t.title[operatorLocale]}
               body={body}
               canReply={canReply}
               sending={sending}
@@ -166,9 +172,9 @@ export function WhatsAppOperatorDock({
           <button
             type="submit"
             className="btn btn--sm"
-            disabled={!aiEnabled || aiBusy || !prompt.trim()}
+            disabled={!claudeCanDraft || !aiEnabled || aiBusy || !prompt.trim()}
           >
-            {aiBusy ? 'Drafting…' : `Draft in ${languageName}`}
+            {aiBusy ? 'Drafting…' : claudeCanDraft ? `Draft in ${languageName}` : 'Draft unavailable'}
           </button>
           <button
             type="button"
