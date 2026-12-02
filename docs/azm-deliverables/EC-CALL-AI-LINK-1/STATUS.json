@@ -2,6 +2,8 @@
   "taskCode": "EC-CALL-AI-LINK-1",
   "title": "Call our AI on WhatsApp — canned messages in 12 languages",
   "lifecycle": "pr_open",
+  "prNumber": 291,
+  "prUrl": "https://github.com/aziz-mubasher/EasyCasa/pull/291",
   "summary": "Admin canned replies now accept the 12 Easy Casa call-AI languages and migration 0084 seeds /call-ai without changing existing rows. Line breaks are kept. Urdu, Shahmukhi, and Arabic render right-to-left. The matching chip shows on the archive reply dock.",
   "nextAction": "Apply migration 0084 on deploy. AZM smoke-tests /call-ai — Urdu and Español inside a 24h window on +39 379 330 6605. ElevenLabs biz_payload routing (§4) is still Claude's, not this PR. No Kaizen/Startup board row: the brief named no category or phase.",
   "notDone": [
