@@ -1614,6 +1614,18 @@ select {
   padding: 0.7rem;
 }
 
+.ecwa-hub__canned-body {
+  white-space: pre-wrap;
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ecwa-hub__canned-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
 .ecwa-hub__table {
   width: 100%;
   border-collapse: collapse;

@@ -2,6 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import {
+  WA_CANNED_LOCALE_LABEL,
+  WA_CANNED_LOCALES,
+  isWaCannedLocale,
+  waCannedTextDirection,
+} from '@easycasa/shared';
+
 import { useApi } from '../api';
 import { Badge } from '../components/ui';
 import { WhatsAppInbound } from './WhatsAppInbound';
@@ -217,6 +224,8 @@ function CannedTab() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [locale, setLocale] = useState('it');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['wa-hub-canned'],
     queryFn: async () => CannedSchema.parse(await api.listWhatsAppCanned()),
@@ -239,8 +248,9 @@ function CannedTab() {
     <section className="ecwa-hub">
       <h2 className="ecwa-hub__title">Canned replies</h2>
       <p className="muted">
-        Operator shortcuts for the inbox (IT EN ES UR HI). Session window only — they also
-        appear as chips on the pinned reply dock. Do not broadcast.
+        Operator shortcuts for the inbox. Session window only — a saved row appears as a chip
+        on the reply dock when that language is selected. The /call-ai rows open a WhatsApp
+        voice call. Do not broadcast.
       </p>
       <form
         className="ecwa-hub__form"
@@ -260,34 +270,57 @@ function CannedTab() {
         <textarea
           className="ecwa__composer-input"
           placeholder="Reply body (portal copy only — no credit / offer language)"
-          rows={3}
+          rows={6}
           maxLength={4096}
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
         <div className="ecwa__composer-row">
-          <select value={locale} onChange={(e) => setLocale(e.target.value)}>
-            <option value="it">IT — Italiano</option>
-            <option value="en">EN — English</option>
-            <option value="es">ES — Español</option>
-            <option value="ur">UR — اردو</option>
-            <option value="hi">HI — हिन्दी</option>
+          <select value={locale} onChange={(e) => setLocale(e.target.value)} aria-label="Canned language">
+            {WA_CANNED_LOCALES.map((code) => (
+              <option key={code} value={code}>
+                {code.toUpperCase()} — {WA_CANNED_LOCALE_LABEL[code]}
+              </option>
+            ))}
           </select>
           <button type="submit" className="btn" disabled={create.isPending || !title.trim() || !body.trim()}>
             {create.isPending ? 'Saving…' : 'Add canned'}
           </button>
         </div>
       </form>
+      {copyError ? <p className="error">{copyError}</p> : null}
       <ul className="ecwa-hub__canned">
         {(q.data?.items ?? []).map((c) => (
           <li key={c.id}>
             <div>
               <strong>{c.title}</strong> <span className="mono muted">{c.locale}</span>
-              <p>{c.body}</p>
+              <p
+                className="ecwa-hub__canned-body"
+                dir={isWaCannedLocale(c.locale) ? waCannedTextDirection(c.locale) : 'ltr'}
+              >
+                {c.body}
+              </p>
             </div>
-            <button type="button" className="btn btn--sm" onClick={() => del.mutate(c.id)}>
-              Delete
-            </button>
+            <div className="ecwa-hub__canned-actions">
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => {
+                  void navigator.clipboard.writeText(c.body).then(
+                    () => {
+                      setCopyError(null);
+                      setCopiedId(c.id);
+                    },
+                    () => setCopyError('Could not copy that reply.'),
+                  );
+                }}
+              >
+                {copiedId === c.id ? 'Copied' : 'Copy'}
+              </button>
+              <button type="button" className="btn btn--sm" onClick={() => del.mutate(c.id)}>
+                Delete
+              </button>
+            </div>
           </li>
         ))}
       </ul>

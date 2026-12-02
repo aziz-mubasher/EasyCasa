@@ -1,7 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 
-import { parseWaOperatorLocale } from '@easycasa/shared';
+import { isWaCannedLocale, type WaCannedLocale } from '@easycasa/shared';
 
 import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
@@ -143,12 +143,12 @@ export class WhatsAppHubService {
   }
 
   async createCanned(input: { title: string; body: string; locale?: string }) {
-    const locale = parseWaOperatorLocale(input.locale);
+    const locale = cannedLocaleOrReject(input.locale);
     const [row] = await this.db
       .insert(waCannedReplies)
       .values({
         title: input.title.trim(),
-        body: input.body.trim(),
+        body: cannedBody(input.body),
         locale,
       })
       .returning();
@@ -169,6 +169,18 @@ export class WhatsAppHubService {
       .returning({ id: waCannedReplies.id });
     return deleted.length > 0;
   }
+}
+
+/** Missing locale stays Italian. A known code is stored as itself — never collapsed. */
+function cannedLocaleOrReject(raw: string | undefined): WaCannedLocale {
+  if (raw == null || raw.trim() === '') return 'it';
+  if (isWaCannedLocale(raw)) return raw;
+  throw new BadRequestException('unsupported canned locale');
+}
+
+/** Keep internal line breaks. Only the edges are trimmed. */
+function cannedBody(raw: string): string {
+  return raw.replace(/\r\n/g, '\n').trim();
 }
 
 async function counterValue(counter: { get: () => Promise<{ values: Array<{ value: number }> }> }): Promise<number> {
