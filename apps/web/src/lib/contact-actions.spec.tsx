@@ -46,10 +46,11 @@ const COPY = {
   it: {
     launcher: 'Contatti',
     call: 'Prenota chiamata',
-    whatsapp: 'Ci scriva su WhatsApp',
-    waCall: 'Chiama su WhatsApp',
+    whatsapp: 'Ci scriva',
+    waCall: 'Ci chiami',
     phone: 'Chiama',
-    hours: 'Lun–Ven 9:00–18:00 · chiamate di 15 minuti in italiano, inglese o spagnolo',
+    hours: 'Lun–Ven 9:00–21:00',
+    wa_hours: 'WhatsApp 24 ore',
     wa_note: 'Le risponde prima un assistente automatico. Ogni richiesta è letta da una persona.',
     no_docs: 'Non invii documenti su WhatsApp.',
     easy_casa: 'Buongiorno, scrivo dal sito Easy Casa Italia.',
@@ -59,10 +60,11 @@ const COPY = {
   en: {
     launcher: 'Contact us',
     call: 'Book a call',
-    whatsapp: 'Chat on WhatsApp',
-    waCall: 'Call on WhatsApp',
+    whatsapp: 'Write to us',
+    waCall: 'Call us',
     phone: 'Call us',
-    hours: 'Mon–Fri 9:00–18:00 (Italian time) · 15-minute calls in Italian, English or Spanish',
+    hours: 'Mon–Fri 9:00–21:00',
+    wa_hours: 'WhatsApp 24 hours',
     wa_note: 'An automated assistant replies first. A person reads every request.',
     no_docs: "Please don't send documents on WhatsApp.",
     easy_casa: "Hello, I'm writing from the Easy Casa Italia website.",
@@ -72,10 +74,11 @@ const COPY = {
   es: {
     launcher: 'Contacto',
     call: 'Reservar llamada',
-    whatsapp: 'Escríbanos por WhatsApp',
-    waCall: 'Llamar por WhatsApp',
+    whatsapp: 'Escríbanos',
+    waCall: 'Llámenos',
     phone: 'Llamar',
-    hours: 'Lun–Vie 9:00–18:00 (hora italiana) · llamadas de 15 minutos en italiano, inglés o español',
+    hours: 'Lun–Vie 9:00–21:00',
+    wa_hours: 'WhatsApp 24 horas',
     wa_note: 'Primero responde un asistente automático. Una persona lee cada solicitud.',
     no_docs: 'No envíe documentos por WhatsApp.',
     easy_casa: 'Hola, le escribo desde la web de Easy Casa Italia.',
@@ -155,6 +158,7 @@ describe('EC-CONTACT-1 copy', () => {
           wa_call: string;
           phone: string;
           hours: string;
+          wa_hours: string;
           wa_note: string;
           no_docs: string;
           prefill: { easy_casa: string; easy_legenda: string; call: string };
@@ -167,6 +171,7 @@ describe('EC-CONTACT-1 copy', () => {
       expect(data.contact.wa_call).toBe(expected.waCall);
       expect(data.contact.phone).toBe(expected.phone);
       expect(data.contact.hours).toBe(expected.hours);
+      expect(data.contact.wa_hours).toBe(expected.wa_hours);
       expect(data.contact.wa_note).toBe(expected.wa_note);
       expect(data.contact.no_docs).toBe(expected.no_docs);
       expect(data.contact.prefill.easy_casa).toBe(expected.easy_casa);
@@ -274,10 +279,11 @@ describe('EC-CONTACT-1 analytics', () => {
 describe('EC-CONTACT-1 panel', () => {
   const labels = {
     call: 'Prenota chiamata',
-    whatsapp: 'Ci scriva su WhatsApp',
-    waCall: 'Chiama su WhatsApp',
+    whatsapp: 'Ci scriva',
+    waCall: 'Ci chiami',
     phone: 'Chiama',
-    hours: 'Lun–Ven 9:00–18:00',
+    hours: 'Lun–Ven 9:00–21:00',
+    waHours: 'WhatsApp 24 ore',
     waNote: 'Le risponde prima un assistente automatico.',
     noDocs: 'Non invii documenti su WhatsApp.',
   };
@@ -285,7 +291,6 @@ describe('EC-CONTACT-1 panel', () => {
   it('renders real links and omits WhatsApp when there is no number', () => {
     const html = renderToStaticMarkup(
       <ContactActionsPanel
-        product="easy_casa"
         labels={labels}
         bookingHref="/it/prenota-chiamata?product=easy_casa&lang=it"
         whatsappHref={null}
@@ -298,17 +303,19 @@ describe('EC-CONTACT-1 panel', () => {
       />,
     );
     expect(html).toContain('Prenota chiamata');
+    expect(html).toContain('Lun–Ven 9:00–21:00');
     expect(html).toContain('href="/it/prenota-chiamata?product=easy_casa&amp;lang=it"');
-    expect(html).not.toContain('WhatsApp');
+    expect(html).not.toContain('Ci scriva');
+    expect(html).not.toContain('Ci chiami');
+    expect(html).not.toContain('24 ore');
     expect(html).not.toContain('wa.me');
     expect(html).not.toContain('Non invii');
   });
 
-  it('shows the document warning only on Easy Legenda', () => {
+  it('shows the WhatsApp call button beside the chat button', () => {
     const wa = 'https://wa.me/393331112233?text=Buongiorno';
     const legenda = renderToStaticMarkup(
       <ContactActionsPanel
-        product="easy_legenda"
         labels={labels}
         bookingHref="/it/prenota-chiamata?product=easy_legenda&lang=it"
         whatsappHref={wa}
@@ -320,17 +327,17 @@ describe('EC-CONTACT-1 panel', () => {
         onPhone={() => undefined}
       />,
     );
-    expect(legenda).toContain('Ci scriva su WhatsApp');
-    expect(legenda).toContain('Chiama su WhatsApp');
+    expect(legenda).toContain('Ci scriva');
+    expect(legenda).toContain('WhatsApp 24 ore');
+    expect(legenda).toContain('Ci chiami');
     expect(legenda).toContain('https://wa.me/call/393331112233');
     expect(legenda).toContain('target="_blank"');
     expect(legenda).toContain('rel="noopener noreferrer"');
     expect(legenda).toContain('data-ec-contact="1"');
-    expect(legenda).toContain('Non invii documenti su WhatsApp.');
-    expect(legenda).toContain('Chiama');
+    expect(legenda).not.toContain('Non invii documenti');
+    expect(legenda).not.toContain('assistente automatico');
     const casa = renderToStaticMarkup(
       <ContactActionsPanel
-        product="easy_casa"
         labels={labels}
         bookingHref="/it/prenota-chiamata?product=easy_casa&lang=it"
         whatsappHref={wa}

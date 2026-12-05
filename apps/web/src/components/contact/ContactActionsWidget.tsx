@@ -27,7 +27,6 @@ type Props = {
   product?: ContactProduct;
   waDigits: string | null;
   phoneDigits: string | null;
-  waCallEnabled: boolean;
 };
 
 function LauncherIcon({ open }: { open: boolean }) {
@@ -54,7 +53,6 @@ export function ContactActionsWidget({
   product,
   waDigits,
   phoneDigits,
-  waCallEnabled,
 }: Props) {
   const t = useTranslations('contact');
   const locale = contactLocale(useLocale());
@@ -119,7 +117,7 @@ export function ContactActionsWidget({
   const prefill =
     resolvedProduct === 'easy_legenda' ? t('prefill.easy_legenda') : t('prefill.easy_casa');
   const whatsappHref = waDigits ? contactWhatsAppHref(waDigits, prefill) : null;
-  const waCallHref = waCallEnabled && waDigits ? contactWhatsAppCallHref(waDigits) : null;
+  const waCallHref = waDigits ? contactWhatsAppCallHref(waDigits) : null;
   const telHref = phoneDigits ? contactTelHref(phoneDigits) : null;
   const bookingHref = contactBookingHref(locale, resolvedProduct);
   const labels = {
@@ -128,6 +126,7 @@ export function ContactActionsWidget({
     waCall: t('wa_call'),
     phone: t('phone'),
     hours: t('hours'),
+    waHours: t('wa_hours'),
     waNote: t('wa_note'),
     noDocs: t('no_docs'),
   };
@@ -150,7 +149,6 @@ export function ContactActionsWidget({
 
   const panel = (
     <ContactActionsPanel
-      product={resolvedProduct}
       labels={labels}
       bookingHref={bookingHref}
       whatsappHref={whatsappHref}

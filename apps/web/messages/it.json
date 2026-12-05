@@ -4103,10 +4103,11 @@
       "label": "Contatti"
     },
     "call": "Prenota chiamata",
-    "whatsapp": "Ci scriva su WhatsApp",
-    "wa_call": "Chiama su WhatsApp",
+    "whatsapp": "Ci scriva",
+    "wa_call": "Ci chiami",
     "phone": "Chiama",
-    "hours": "Lun–Ven 9:00–18:00 · chiamate di 15 minuti in italiano, inglese o spagnolo",
+    "hours": "Lun–Ven 9:00–21:00",
+    "wa_hours": "WhatsApp 24 ore",
     "wa_note": "Le risponde prima un assistente automatico. Ogni richiesta è letta da una persona.",
     "no_docs": "Non invii documenti su WhatsApp.",
     "prefill": {

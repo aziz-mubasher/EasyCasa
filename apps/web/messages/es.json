@@ -4103,10 +4103,11 @@
       "label": "Contacto"
     },
     "call": "Reservar llamada",
-    "whatsapp": "Escríbanos por WhatsApp",
-    "wa_call": "Llamar por WhatsApp",
+    "whatsapp": "Escríbanos",
+    "wa_call": "Llámenos",
     "phone": "Llamar",
-    "hours": "Lun–Vie 9:00–18:00 (hora italiana) · llamadas de 15 minutos en italiano, inglés o español",
+    "hours": "Lun–Vie 9:00–21:00",
+    "wa_hours": "WhatsApp 24 horas",
     "wa_note": "Primero responde un asistente automático. Una persona lee cada solicitud.",
     "no_docs": "No envíe documentos por WhatsApp.",
     "prefill": {
