@@ -67,7 +67,7 @@ const CONTACT_PAGE_TYPES = new Set([
   'other',
 ]);
 const CONTACT_PLACEMENTS = new Set(['float', 'inline', 'widget']);
-const CONTACT_TARGETS = new Set(['booking', 'whatsapp_fallback', 'tel']);
+const CONTACT_TARGETS = new Set(['booking', 'whatsapp_fallback', 'tel', 'whatsapp_call']);
 
 function enumProp(src: Record<string, unknown>, key: string, allowed: Set<string>): string | null {
   const value = src[key];

@@ -12,6 +12,7 @@ import {
   contactPageTypeFor,
   contactProductFor,
   contactTelHref,
+  contactWhatsAppCallHref,
   contactWhatsAppHref,
   type ContactPageType,
   type ContactPlacement,
@@ -26,6 +27,7 @@ type Props = {
   product?: ContactProduct;
   waDigits: string | null;
   phoneDigits: string | null;
+  waCallEnabled: boolean;
 };
 
 function LauncherIcon({ open }: { open: boolean }) {
@@ -46,7 +48,14 @@ function LauncherIcon({ open }: { open: boolean }) {
   );
 }
 
-export function ContactActionsWidget({ placement, pageType, product, waDigits, phoneDigits }: Props) {
+export function ContactActionsWidget({
+  placement,
+  pageType,
+  product,
+  waDigits,
+  phoneDigits,
+  waCallEnabled,
+}: Props) {
   const t = useTranslations('contact');
   const locale = contactLocale(useLocale());
   const pathname = usePathname() || '/';
@@ -110,18 +119,23 @@ export function ContactActionsWidget({ placement, pageType, product, waDigits, p
   const prefill =
     resolvedProduct === 'easy_legenda' ? t('prefill.easy_legenda') : t('prefill.easy_casa');
   const whatsappHref = waDigits ? contactWhatsAppHref(waDigits, prefill) : null;
+  const waCallHref = waCallEnabled && waDigits ? contactWhatsAppCallHref(waDigits) : null;
   const telHref = phoneDigits ? contactTelHref(phoneDigits) : null;
   const bookingHref = contactBookingHref(locale, resolvedProduct);
   const labels = {
     call: t('call'),
     whatsapp: t('whatsapp'),
+    waCall: t('wa_call'),
     phone: t('phone'),
     hours: t('hours'),
     waNote: t('wa_note'),
     noDocs: t('no_docs'),
   };
 
-  const track = (name: 'contact_whatsapp_click' | 'contact_call_click', target?: 'booking' | 'tel') => {
+  const track = (
+    name: 'contact_whatsapp_click' | 'contact_call_click',
+    target?: 'booking' | 'tel' | 'whatsapp_call',
+  ) => {
     sendEvent(
       name,
       contactAnalyticsProps({
@@ -140,9 +154,11 @@ export function ContactActionsWidget({ placement, pageType, product, waDigits, p
       labels={labels}
       bookingHref={bookingHref}
       whatsappHref={whatsappHref}
+      waCallHref={waCallHref}
       telHref={telHref}
       onCall={() => track('contact_call_click', 'booking')}
       onWhatsapp={() => track('contact_whatsapp_click')}
+      onWaCall={() => track('contact_call_click', 'whatsapp_call')}
       onPhone={() => track('contact_call_click', 'tel')}
     />
   );

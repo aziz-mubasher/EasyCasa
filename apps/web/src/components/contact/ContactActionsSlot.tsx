@@ -1,6 +1,7 @@
 import { ContactActionsWidget } from './ContactActionsWidget';
 import {
   contactActionsEnabled,
+  contactWaCallEnabled,
   readContactChannels,
   type ContactPageType,
   type ContactProduct,
@@ -17,7 +18,14 @@ function channels() {
 export function ContactActionsFloat() {
   if (!contactActionsEnabled()) return null;
   const { waDigits, phoneDigits } = channels();
-  return <ContactActionsWidget placement="float" waDigits={waDigits} phoneDigits={phoneDigits} />;
+  return (
+    <ContactActionsWidget
+      placement="float"
+      waDigits={waDigits}
+      phoneDigits={phoneDigits}
+      waCallEnabled={contactWaCallEnabled()}
+    />
+  );
 }
 
 /** Inline pair at the end of a named public page. Same flag. */
@@ -37,6 +45,7 @@ export function ContactActionsInline({
       product={product}
       waDigits={waDigits}
       phoneDigits={phoneDigits}
+      waCallEnabled={contactWaCallEnabled()}
     />
   );
 }

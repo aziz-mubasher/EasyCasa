@@ -1,10 +1,9 @@
 /**
  * EC-CONTACT-1 — public "Book a call" and WhatsApp actions.
  * Numbers come from config. CONTACT_NUMBER_DENYLIST is refused even if set.
- * One entry is the Banks4All line named in `.env.example`. The other is the
- * EasyCasa voice line used elsewhere in this repo; these buttons still refuse it.
+ * The only denied line is the Banks4All / NIB number.
  */
-export const CONTACT_NUMBER_DENYLIST = ['393793306605', '393792749294'] as const;
+export const CONTACT_NUMBER_DENYLIST = ['393792749294'] as const;
 
 export const CONTACT_PRODUCTS = ['easy_casa', 'easy_legenda'] as const;
 export type ContactProduct = (typeof CONTACT_PRODUCTS)[number];
@@ -27,7 +26,7 @@ export type ContactPageType = (typeof CONTACT_PAGE_TYPES)[number];
 export const CONTACT_PLACEMENTS = ['float', 'inline', 'widget'] as const;
 export type ContactPlacement = (typeof CONTACT_PLACEMENTS)[number];
 
-export const CONTACT_CALL_TARGETS = ['booking', 'whatsapp_fallback', 'tel'] as const;
+export const CONTACT_CALL_TARGETS = ['booking', 'whatsapp_fallback', 'tel', 'whatsapp_call'] as const;
 export type ContactCallTarget = (typeof CONTACT_CALL_TARGETS)[number];
 
 /** Public callback form. A person confirms the request; this is not a live slot. */
@@ -36,6 +35,11 @@ export const CONTACT_BOOKING_PATH = '/prenota-chiamata';
 const LOCALES = new Set(['it', 'en', 'es']);
 
 export function contactActionsEnabled(raw: string | undefined | null = process.env.CONTACT_ACTIONS_ENABLED): boolean {
+  return raw === 'true';
+}
+
+/** WhatsApp voice deep link. Default off. Still needs a configured Easy Casa number. */
+export function contactWaCallEnabled(raw: string | undefined | null = process.env.CONTACT_WA_CALL_ENABLED): boolean {
   return raw === 'true';
 }
 
@@ -154,6 +158,17 @@ export function contactTelHref(digits: string): string | null {
   const clean = parseContactDigits(digits);
   if (!clean) return null;
   return `tel:+${clean}`;
+}
+
+/**
+ * Meta calling deep link: https://wa.me/call/<digits>
+ * https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-button-messages-deep-links
+ * No biz_payload: that string would name the page. Desktop WhatsApp does not open this link.
+ */
+export function contactWhatsAppCallHref(digits: string): string | null {
+  const clean = parseContactDigits(digits);
+  if (!clean) return null;
+  return `https://wa.me/call/${clean}`;
 }
 
 export function contactAnalyticsProps(input: {

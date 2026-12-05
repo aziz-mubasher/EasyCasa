@@ -15,6 +15,8 @@ import {
   contactPageTypeFor,
   contactProductFor,
   contactTelHref,
+  contactWaCallEnabled,
+  contactWhatsAppCallHref,
   contactWhatsAppHref,
   parseContactDigits,
 } from './contact-actions';
@@ -24,7 +26,8 @@ const beaconSource = readFileSync(join(here, 'analytics/beacon.ts'), 'utf8');
 const messagesDir = join(here, '../../messages');
 const contactDir = join(here, '../components/contact');
 
-const BANNED_NUMBERS = ['393793306605', '393792749294'] as const;
+const BANNED_NUMBERS = ['393792749294'] as const;
+const EASY_CASA_LINE = '393793306605';
 
 const BANNED_COPY = [
   /agente/i,
@@ -44,6 +47,7 @@ const COPY = {
     launcher: 'Contatti',
     call: 'Prenota chiamata',
     whatsapp: 'Ci scriva su WhatsApp',
+    waCall: 'Chiama su WhatsApp',
     phone: 'Chiama',
     hours: 'Lun–Ven 9:00–18:00 · chiamate di 15 minuti in italiano, inglese o spagnolo',
     wa_note: 'Le risponde prima un assistente automatico. Ogni richiesta è letta da una persona.',
@@ -56,6 +60,7 @@ const COPY = {
     launcher: 'Contact us',
     call: 'Book a call',
     whatsapp: 'Chat on WhatsApp',
+    waCall: 'Call on WhatsApp',
     phone: 'Call us',
     hours: 'Mon–Fri 9:00–18:00 (Italian time) · 15-minute calls in Italian, English or Spanish',
     wa_note: 'An automated assistant replies first. A person reads every request.',
@@ -68,6 +73,7 @@ const COPY = {
     launcher: 'Contacto',
     call: 'Reservar llamada',
     whatsapp: 'Escríbanos por WhatsApp',
+    waCall: 'Llamar por WhatsApp',
     phone: 'Llamar',
     hours: 'Lun–Vie 9:00–18:00 (hora italiana) · llamadas de 15 minutos en italiano, inglés o español',
     wa_note: 'Primero responde un asistente automático. Una persona lee cada solicitud.',
@@ -88,7 +94,19 @@ describe('EC-CONTACT-1 numbers', () => {
     expect(parseContactDigits('+')).toBeNull();
   });
 
-  it('refuses the Banks4All and NIB lines, including a 00 prefix', () => {
+  it('accepts the Easy Casa line and refuses the Banks4All line', () => {
+    expect(parseContactDigits(EASY_CASA_LINE)).toBe(EASY_CASA_LINE);
+    expect(parseContactDigits(`+${EASY_CASA_LINE}`)).toBe(EASY_CASA_LINE);
+    expect(contactWhatsAppHref(EASY_CASA_LINE, 'Buongiorno')).toBe(
+      `https://wa.me/${EASY_CASA_LINE}?text=Buongiorno`,
+    );
+    expect(contactWhatsAppCallHref(EASY_CASA_LINE)).toBe(`https://wa.me/call/${EASY_CASA_LINE}`);
+    expect(contactWhatsAppCallHref('393792749294')).toBeNull();
+    expect(contactWaCallEnabled(undefined)).toBe(false);
+    expect(contactWaCallEnabled('true')).toBe(true);
+  });
+
+  it('refuses the Banks4All and NIB line, including a 00 prefix', () => {
     for (const banned of BANNED_NUMBERS) {
       expect(parseContactDigits(banned)).toBeNull();
       expect(parseContactDigits(`+${banned}`)).toBeNull();
@@ -117,6 +135,7 @@ describe('EC-CONTACT-1 numbers', () => {
     const blobs = [lib, ...componentFiles.map((name) => readFileSync(join(contactDir, name), 'utf8'))];
     for (const blob of blobs) {
       for (const banned of BANNED_NUMBERS) expect(blob).not.toContain(banned);
+      expect(blob).not.toContain(EASY_CASA_LINE);
     }
     const example = readFileSync(join(here, '../../../../.env.example'), 'utf8');
     const block = example.split('# EC-CONTACT-1')[1]?.split('# EC-S')[0] ?? '';
@@ -133,6 +152,7 @@ describe('EC-CONTACT-1 copy', () => {
           launcher: { label: string };
           call: string;
           whatsapp: string;
+          wa_call: string;
           phone: string;
           hours: string;
           wa_note: string;
@@ -144,6 +164,7 @@ describe('EC-CONTACT-1 copy', () => {
       expect(data.contact.launcher.label).toBe(expected.launcher);
       expect(data.contact.call).toBe(expected.call);
       expect(data.contact.whatsapp).toBe(expected.whatsapp);
+      expect(data.contact.wa_call).toBe(expected.waCall);
       expect(data.contact.phone).toBe(expected.phone);
       expect(data.contact.hours).toBe(expected.hours);
       expect(data.contact.wa_note).toBe(expected.wa_note);
@@ -254,6 +275,7 @@ describe('EC-CONTACT-1 panel', () => {
   const labels = {
     call: 'Prenota chiamata',
     whatsapp: 'Ci scriva su WhatsApp',
+    waCall: 'Chiama su WhatsApp',
     phone: 'Chiama',
     hours: 'Lun–Ven 9:00–18:00',
     waNote: 'Le risponde prima un assistente automatico.',
@@ -267,9 +289,11 @@ describe('EC-CONTACT-1 panel', () => {
         labels={labels}
         bookingHref="/it/prenota-chiamata?product=easy_casa&lang=it"
         whatsappHref={null}
+        waCallHref={null}
         telHref={null}
         onCall={() => undefined}
         onWhatsapp={() => undefined}
+        onWaCall={() => undefined}
         onPhone={() => undefined}
       />,
     );
@@ -288,13 +312,17 @@ describe('EC-CONTACT-1 panel', () => {
         labels={labels}
         bookingHref="/it/prenota-chiamata?product=easy_legenda&lang=it"
         whatsappHref={wa}
+        waCallHref="https://wa.me/call/393331112233"
         telHref="tel:+390000000000"
         onCall={() => undefined}
         onWhatsapp={() => undefined}
+        onWaCall={() => undefined}
         onPhone={() => undefined}
       />,
     );
     expect(legenda).toContain('Ci scriva su WhatsApp');
+    expect(legenda).toContain('Chiama su WhatsApp');
+    expect(legenda).toContain('https://wa.me/call/393331112233');
     expect(legenda).toContain('target="_blank"');
     expect(legenda).toContain('rel="noopener noreferrer"');
     expect(legenda).toContain('data-ec-contact="1"');
@@ -306,9 +334,11 @@ describe('EC-CONTACT-1 panel', () => {
         labels={labels}
         bookingHref="/it/prenota-chiamata?product=easy_casa&lang=it"
         whatsappHref={wa}
+        waCallHref={null}
         telHref={null}
         onCall={() => undefined}
         onWhatsapp={() => undefined}
+        onWaCall={() => undefined}
         onPhone={() => undefined}
       />,
     );

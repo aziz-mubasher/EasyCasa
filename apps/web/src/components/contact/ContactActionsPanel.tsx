@@ -3,6 +3,7 @@ import type { ContactProduct } from '@/lib/contact-actions';
 export type ContactActionLabels = {
   call: string;
   whatsapp: string;
+  waCall: string;
   phone: string;
   hours: string;
   waNote: string;
@@ -14,9 +15,11 @@ type Props = {
   labels: ContactActionLabels;
   bookingHref: string;
   whatsappHref: string | null;
+  waCallHref: string | null;
   telHref: string | null;
   onCall: () => void;
   onWhatsapp: () => void;
+  onWaCall: () => void;
   onPhone: () => void;
 };
 
@@ -37,9 +40,11 @@ export function ContactActionsPanel({
   labels,
   bookingHref,
   whatsappHref,
+  waCallHref,
   telHref,
   onCall,
   onWhatsapp,
+  onWaCall,
   onPhone,
 }: Props) {
   return (
@@ -60,6 +65,19 @@ export function ContactActionsPanel({
           >
             <WhatsAppIcon />
             {labels.whatsapp}
+          </a>
+        ) : null}
+        {waCallHref ? (
+          <a
+            className="ca-link ca-link--wa"
+            href={waCallHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-ec-contact="1"
+            data-testid="contact-wa-call"
+            onClick={onWaCall}
+          >
+            {labels.waCall}
           </a>
         ) : null}
         {telHref ? (
