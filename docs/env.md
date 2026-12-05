@@ -177,7 +177,7 @@ Record the date whenever this secret changes. A 404 on a bookmarked `#whatsapp/<
 | NEXT_PUBLIC_PAYMENTS_ENABLED | web (build) | Shows pay path on `/pricing`. Must match API `PAYMENTS_ENABLED`. Rebuild web after changing. |
 | WEB_ANALYTICS_ENABLED | api | Tier 0 collector. Default `false`. Stores nothing and still answers 204 while off. Turn on with the web flag only after privacy section 10 is live. See `docs/runbooks/web-analytics.md`. |
 | NEXT_PUBLIC_WEB_ANALYTICS_ENABLED | web (build) | Default `false`. Baked into the client. Rebuild the web image to change it. |
-| CONTACT_ACTIONS_ENABLED | web (build) | EC-CONTACT-1. Default `false`. Off renders nothing. Baked at web image build — rebuild to turn the buttons on. Do not enable until AZM has seen staging and the phone smoke test has passed. |
+| CONTACT_ACTIONS_ENABLED | web (build) | EC-CONTACT-1. Default `false`. Off renders nothing. Passed as a `web` build arg with `NEXT_PUBLIC_EC_WA_NUMBER`. Rebuild `web` to change either. |
 | NEXT_PUBLIC_EC_WA_NUMBER | web (build) | Digits only, no `+`. Easy Casa Italia / Easy Legenda WABA. The repo’s display number is `393793306605` (`WHATSAPP_BUSINESS_NUMBER`, voice callbacks, Contatti). Empty or invalid hides the button. No fallback. The Banks4All line `393792749294` is refused. |
 | CONTACT_WA_CALL_ENABLED | web (build) | Default `false`. When `true` and the WhatsApp number is set, adds “Chiama su WhatsApp” (`https://wa.me/call/<digits>`). Meta: desktop clients do not open this link. |
 | NEXT_PUBLIC_EC_PHONE | web (build) | Optional future staffed landline, digits only. Empty hides the `tel:` link. Do not put the WhatsApp number here. |

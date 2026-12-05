@@ -4,13 +4,13 @@
 
 ## Flag
 
-`CONTACT_ACTIONS_ENABLED=true` renders the buttons. The default is off, and the value is read when the web image is built. Rebuild `web` to change it. Leave it off until the phone smoke test has passed.
+`CONTACT_ACTIONS_ENABLED=true` renders the buttons. The default in the image is off. Both this flag and `NEXT_PUBLIC_EC_WA_NUMBER` are Docker build args for `web`. Rebuild `web` after changing either one. The running container also receives `CONTACT_ACTIONS_ENABLED` from `.env`.
 
 `NEXT_PUBLIC_EC_WA_NUMBER` is digits only, no `+`. Empty or invalid hides the WhatsApp button. There is no fallback to `WHATSAPP_BUSINESS_NUMBER` or to any other number. The number this repo already uses for that line is `393793306605` (`.env.example`, `VOICE_CALLBACK_NUMBERS`, `packages/shared` `EASY_CASA_VOICE_E164`, and the Contatti `wa.me` href).
 
 `393792749294` is the Banks4All / NIB line. It is refused even if pasted into the variable.
 
-`CONTACT_WA_CALL_ENABLED` defaults off. When it is `true` and the WhatsApp number is set, a second link opens `https://wa.me/call/<digits>`. Meta documents that format and says desktop WhatsApp does not open it: [Call button messages and deep links](https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-button-messages-deep-links).
+Ci chiami opens `https://wa.me/call/<digits>` whenever the WhatsApp number is set. Meta documents that format and says desktop WhatsApp does not open it: [Call button messages and deep links](https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-button-messages-deep-links).
 
 `NEXT_PUBLIC_EC_PHONE` is reserved for a future staffed landline. Unset hides the `tel:` link. The WhatsApp number is not a phone line.
 
