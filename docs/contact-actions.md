@@ -1,6 +1,6 @@
 # Contact actions — Book a call and WhatsApp
 
-**EC-CONTACT-1.** Public buttons on Easy Casa Italia and the Easy Legenda pages that live in this repo. T04 rows touched: none of 10–12. The buttons do not collect an offer, a *proposta*, or a *caparra*, and they do not advise on a negotiation.
+**EC-CONTACT-1.** Public buttons on Easy Casa Italia. T04 rows touched: none of 10–12. The buttons do not collect an offer, a *proposta*, or a *caparra*, and they do not advise on a negotiation.
 
 ## Flag
 
@@ -18,7 +18,7 @@ Ci chiami opens `https://wa.me/call/<digits>` whenever the WhatsApp number is se
 
 One layout wraps the public locale pages: `apps/web/app/[locale]/layout.tsx`. The floating launcher is `ContactActionsFloat` in that layout.
 
-Easy Legenda is not a second app. `legenda.easycasaita.com` is linked as another host. The Legenda pages in this repo are `/aste` (home and FAQ) and `/aste/guida` (procedure). A host whose name starts with `legenda.` is treated as Easy Legenda for the prefill.
+Easy Legenda is a separate Next.js app and a separate deploy. The repository is `aziz-mubasher/legenda`. The host is `legenda.easycasaita.com`. The layout that wraps its public pages is `apps/web/app/[locale]/layout.tsx` in that repository. The buttons for that host are added there (pull request #54). The `/aste` and `/aste/guida` pages in this repository are the Easy Casa aste surface, not that host. A hostname that starts with `legenda.` is still treated as Easy Legenda if this image is ever served under that name.
 
 The report view is `/aste/analisi/[id]/report`, where `AsteReportChat` is mounted from `AsteReportPage`. Both buttons are hidden on `/aste/analisi`, `/aste/lab`, `/admin`, `/owner`, `/seller`, `/pagamento`, `/account` and `/auth`, and on any path ending in `/report` or `/fascicolo`. There is no EL Assist widget in this repo, so the buttons are not placed inside another chat header.
 
