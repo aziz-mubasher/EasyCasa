@@ -4097,5 +4097,21 @@
       "incomplete_submission": "Envío incompleto — sube todos los archivos requeridos.",
       "wrong_listing": "Los documentos no corresponden a este anuncio — verifica y reenvía."
     }
+  },
+  "contact": {
+    "launcher": {
+      "label": "Contacto"
+    },
+    "call": "Reservar llamada",
+    "whatsapp": "Escríbanos por WhatsApp",
+    "phone": "Llamar",
+    "hours": "Lun–Vie 9:00–18:00 (hora italiana) · llamadas de 15 minutos en italiano, inglés o español",
+    "wa_note": "Primero responde un asistente automático. Una persona lee cada solicitud.",
+    "no_docs": "No envíe documentos por WhatsApp.",
+    "prefill": {
+      "easy_casa": "Hola, le escribo desde la web de Easy Casa Italia.",
+      "easy_legenda": "Hola, le escribo desde la web de Easy Legenda.",
+      "call": "Hola, quisiera reservar una llamada."
+    }
   }
 }

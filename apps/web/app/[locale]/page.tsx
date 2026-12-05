@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { HomeMarketingPage } from '@/components/home/HomeMarketingPage';
 import { routing } from '@/i18n/routing';
 
@@ -35,5 +36,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function HomePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <HomeMarketingPage locale={locale} />;
+  return (
+    <>
+      <HomeMarketingPage locale={locale} />
+      <ContactActionsInline pageType="home" product="easy_casa" />
+    </>
+  );
 }

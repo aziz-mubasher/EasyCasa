@@ -16,6 +16,10 @@ export const WEB_CONVERSION_EVENTS = [
   'aste.signup_submitted',
   'aste.analysis_created',
   'aste.credits_purchased',
+  /** EC-CONTACT-1 — public contact launcher. Props are enums only (no URL, no listing id). */
+  'contact_open',
+  'contact_whatsapp_click',
+  'contact_call_click',
 ] as const;
 
 export type WebConversionEvent = (typeof WEB_CONVERSION_EVENTS)[number];
@@ -48,6 +52,30 @@ export function isServerConversion(name: string): boolean {
 const LOCALES = new Set(['it', 'en', 'es']);
 const SHORT = /^[a-z0-9_-]{1,40}$/;
 
+const CONTACT_PRODUCTS = new Set(['easy_casa', 'easy_legenda']);
+const CONTACT_PAGE_TYPES = new Set([
+  'home',
+  'buyers',
+  'sellers',
+  'assisted',
+  'pricing',
+  'agencies',
+  'about',
+  'listing',
+  'legenda_home',
+  'legenda_faq',
+  'other',
+]);
+const CONTACT_PLACEMENTS = new Set(['float', 'inline', 'widget']);
+const CONTACT_TARGETS = new Set(['booking', 'whatsapp_fallback', 'tel']);
+
+function enumProp(src: Record<string, unknown>, key: string, allowed: Set<string>): string | null {
+  const value = src[key];
+  if (typeof value !== 'string') return null;
+  const clean = value.trim().toLowerCase();
+  return allowed.has(clean) ? clean : null;
+}
+
 export function sanitizeEventProps(raw: unknown): Record<string, string> | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const src = raw as Record<string, unknown>;
@@ -62,6 +90,14 @@ export function sanitizeEventProps(raw: unknown): Record<string, string> | null 
     if (!SHORT.test(value) || value.includes('@') || /\d{7,}/.test(value)) continue;
     out[key] = value;
   }
+  const product = enumProp(src, 'product', CONTACT_PRODUCTS);
+  const pageType = enumProp(src, 'page_type', CONTACT_PAGE_TYPES);
+  const placement = enumProp(src, 'placement', CONTACT_PLACEMENTS);
+  const target = enumProp(src, 'target', CONTACT_TARGETS);
+  if (product) out.product = product;
+  if (pageType) out.page_type = pageType;
+  if (placement) out.placement = placement;
+  if (target) out.target = target;
   return Object.keys(out).length > 0 ? out : null;
 }
 
@@ -107,7 +143,13 @@ export const ANALYTICS_FUNNELS: Record<
 };
 
 const BUYER_STEP3 = new Set(['enquiry.submitted', 'viewing.requested', 'call.booked']);
-const CONTACT_STEP2 = new Set(['whatsapp.click', 'phone.click', 'call.booked']);
+const CONTACT_STEP2 = new Set([
+  'whatsapp.click',
+  'phone.click',
+  'call.booked',
+  'contact_whatsapp_click',
+  'contact_call_click',
+]);
 
 export type FunnelSignal = {
   ts: number;

@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { classifyChannel, cleanUtm, normalizePath, samplePathForPageFile } from '@easycasa/shared';
+import { classifyChannel, cleanUtm, normalizePath, samplePathForPageFile, sanitizeEventProps } from '@easycasa/shared';
 
 import { CapabilityGuard } from '../auth/capability.guard';
 import { ADMIN_ROLES_KEY } from '../auth/admin-role.decorator';
@@ -240,6 +240,49 @@ describe('collector drops', () => {
     expect(blob).not.toMatch(/\b[0-9a-f]{0,4}:[0-9a-f:]+\b/i);
     info.mockRestore();
     log.mockRestore();
+  });
+
+  it('stores a contact click without the listing id or the page url', async () => {
+    const db = mockDb();
+    const listingId = '11111111-1111-4111-8111-111111111111';
+    await new CollectService(db.db as never, config()).ingest({
+      headers: {
+        'user-agent': HUMAN,
+        origin: 'https://easycasaita.com',
+        'accept-language': 'it-IT',
+      },
+      body: {
+        t: 'event',
+        e: 'contact_whatsapp_click',
+        p: `/it/listings/${listingId}`,
+        props: {
+          product: 'easy_casa',
+          locale: 'it',
+          page_type: 'listing',
+          placement: 'float',
+          url: `https://easycasaita.com/it/listings/${listingId}`,
+          listingId,
+        },
+      },
+    });
+    expect(db.events).toHaveLength(1);
+    const row = db.events[0] as {
+      entityId: string | null;
+      pathTemplate: string;
+      eventName: string;
+      eventProps: Record<string, string> | null;
+    };
+    expect(row.eventName).toBe('contact_whatsapp_click');
+    expect(row.pathTemplate).toBe('/listings/:id');
+    expect(row.entityId).toBeNull();
+    expect(row.eventProps).toEqual({
+      product: 'easy_casa',
+      locale: 'it',
+      page_type: 'listing',
+      placement: 'float',
+    });
+    expect(JSON.stringify(row.eventProps)).not.toContain(listingId);
+    expect(sanitizeEventProps({ page_type: `/listings/${listingId}`, product: 'nope' })).toBeNull();
   });
 });
 

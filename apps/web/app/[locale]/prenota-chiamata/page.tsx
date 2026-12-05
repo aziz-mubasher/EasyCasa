@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { parseCallBookingLocale } from '@easycasa/shared';
+import { bookingMotivoFromProduct } from '@/lib/contact-actions';
 import { BookCallForm } from '@/components/call-booking/BookCallForm';
 import { routing } from '@/i18n/routing';
 
@@ -11,6 +12,8 @@ type Props = {
     province?: string | string[];
     motivo?: string | string[];
     reason?: string | string[];
+    product?: string | string[];
+    lang?: string | string[];
   }>;
 };
 
@@ -41,7 +44,7 @@ export default async function PrenotaChiamataPage({ params, searchParams }: Prop
     <BookCallForm
       locale={parseCallBookingLocale(locale)}
       initialProvince={first(sp.provincia) ?? first(sp.province)}
-      initialReason={first(sp.motivo) ?? first(sp.reason)}
+      initialReason={bookingMotivoFromProduct(first(sp.product), first(sp.motivo) ?? first(sp.reason))}
     />
   );
 }

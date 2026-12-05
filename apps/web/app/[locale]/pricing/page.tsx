@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, getLocale } from 'next-intl/server';
 
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { PricingPageView } from '@/components/pricing/PricingPageView';
 import { listServiceCatalog, listServicePackages } from '@/lib/api';
 
@@ -25,6 +26,7 @@ export default async function PricingPage() {
   return (
     <section className="mx-auto max-w-5xl px-5 py-16">
       <PricingPageView locale={locale} items={items} packages={packages} />
+      <ContactActionsInline pageType="pricing" product="easy_casa" />
     </section>
   );
 }

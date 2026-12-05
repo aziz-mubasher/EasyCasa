@@ -177,6 +177,9 @@ Record the date whenever this secret changes. A 404 on a bookmarked `#whatsapp/<
 | NEXT_PUBLIC_PAYMENTS_ENABLED | web (build) | Shows pay path on `/pricing`. Must match API `PAYMENTS_ENABLED`. Rebuild web after changing. |
 | WEB_ANALYTICS_ENABLED | api | Tier 0 collector. Default `false`. Stores nothing and still answers 204 while off. Turn on with the web flag only after privacy section 10 is live. See `docs/runbooks/web-analytics.md`. |
 | NEXT_PUBLIC_WEB_ANALYTICS_ENABLED | web (build) | Default `false`. Baked into the client. Rebuild the web image to change it. |
+| CONTACT_ACTIONS_ENABLED | web (build) | EC-CONTACT-1. Default `false`. Off renders nothing. Baked at web image build — rebuild to turn the buttons on. Do not enable until AZM has seen staging and the phone smoke test has passed. |
+| NEXT_PUBLIC_EC_WA_NUMBER | web (build) | Digits only, no `+`. EasyCasa WABA display number for the public WhatsApp button (same line on Easy Casa and Easy Legenda). Empty, invalid, or a denied line hides the button. No fallback to `WHATSAPP_BUSINESS_NUMBER` or any other number. |
+| NEXT_PUBLIC_EC_PHONE | web (build) | Optional staffed `tel:` number, digits only. Empty hides the call link. |
 | ANALYTICS_HONOR_GPC | api | Default `true`. `Sec-GPC: 1` or `DNT: 1` stores nothing. |
 | LISTING_VIEWS_FROM_WEB_ANALYTICS | api | Default `false`. Do not flip until the bot/real ratio is reported. |
 | WEB_ANALYTICS_SITE | api | Site label inside the daily hash. Default `easycasaita.com`. |

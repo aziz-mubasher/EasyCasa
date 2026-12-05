@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { MundidaDevCredit } from '@/components/MundidaDevCredit';
 import { PRODUCT_EVENTS, trackProduct } from '@/lib/product-analytics';
@@ -9,7 +9,7 @@ import './aste-guida.css';
 
 type Check = { title: string; body: string };
 
-export function AsteGuidaPage() {
+export function AsteGuidaPage({ contact }: { contact?: ReactNode }) {
   const t = useTranslations('asteGuida');
   const locale = useLocale();
   const checks = t.raw('checks') as Check[];
@@ -46,6 +46,7 @@ export function AsteGuidaPage() {
           <p>{t('close')}</p>
         </section>
 
+        {contact}
         <footer className="guida-foot">
           <CommunitySocial locale={locale} kind="follow" headingId="soc-guida" />
           <p>{t('disclaimer')}</p>

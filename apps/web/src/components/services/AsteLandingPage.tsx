@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { ITALIAN_PROVINCES } from '@easycasa/shared';
 import { Link } from '@/i18n/routing';
@@ -16,7 +16,7 @@ type FaqItem = { q: string; a: string };
 type BuyerType = 'prima_casa' | 'investimento' | 'curiosita' | '';
 type Lang = 'it' | 'en' | 'es';
 
-export function AsteLandingPage() {
+export function AsteLandingPage({ contact }: { contact?: ReactNode }) {
   const t = useTranslations('aste');
   const locale = useLocale() as Lang;
   const id = useId();
@@ -266,6 +266,7 @@ export function AsteLandingPage() {
         </div>
       </section>
 
+      {contact}
       <footer className="aste-foot">
         <div className="aste-wrap">
           <CommunitySocial locale={locale} kind="follow" headingId="soc-aste" />

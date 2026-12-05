@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from '@/i18n/routing';
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { AsteGuidaPage } from '@/components/services/AsteGuidaPage';
 import { routing } from '@/i18n/routing';
 
@@ -51,5 +52,5 @@ export default async function AsteGuidaRoute({ params, searchParams }: Props) {
     redirect({ href: '/aste', locale });
   }
 
-  return <AsteGuidaPage />;
+  return <AsteGuidaPage contact={<ContactActionsInline pageType="legenda_faq" product="easy_legenda" />} />;
 }

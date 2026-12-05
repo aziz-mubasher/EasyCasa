@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { JsonLdScript } from '@/components/JsonLdScript';
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { SellPrivatelyPage } from '@/components/services/SellPrivatelyPage';
 import { routing } from '@/i18n/routing';
 import { loadSellPrivatelyIntroCatalog } from '@/lib/home-intro-video';
@@ -71,7 +72,10 @@ export default async function SellPrivatelyRoute({ params }: Props) {
     <>
       <JsonLdScript data={serviceLd} />
       <JsonLdScript data={faqLd} />
-      <SellPrivatelyPage introCatalog={introCatalog} />
+      <SellPrivatelyPage
+        introCatalog={introCatalog}
+        contact={<ContactActionsInline pageType="sellers" product="easy_casa" />}
+      />
     </>
   );
 }
