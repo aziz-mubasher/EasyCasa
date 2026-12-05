@@ -128,6 +128,7 @@ export function ContactActionsWidget({
     waCall: t('wa_call'),
     phone: t('phone'),
     hours: t('hours'),
+    waHours: t('wa_hours'),
     waNote: t('wa_note'),
     noDocs: t('no_docs'),
   };

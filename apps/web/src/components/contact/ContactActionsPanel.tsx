@@ -6,6 +6,7 @@ export type ContactActionLabels = {
   waCall: string;
   phone: string;
   hours: string;
+  waHours: string;
   waNote: string;
   noDocs: string;
 };
@@ -87,6 +88,7 @@ export function ContactActionsPanel({
         ) : null}
       </div>
       <p className="ca-hours">{labels.hours}</p>
+      {whatsappHref || waCallHref ? <p className="ca-note">{labels.waHours}</p> : null}
       {whatsappHref ? <p className="ca-note">{labels.waNote}</p> : null}
       {whatsappHref && product === 'easy_legenda' ? <p className="ca-note">{labels.noDocs}</p> : null}
     </>
