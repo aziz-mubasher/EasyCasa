@@ -49,7 +49,7 @@ const COPY = {
     whatsapp: 'Ci scriva su WhatsApp',
     waCall: 'Chiama su WhatsApp',
     phone: 'Chiama',
-    hours: 'Prenota chiamata: Lun–Ven 9:00–18:00 · chiamate di 15 minuti in italiano, inglese o spagnolo',
+    hours: 'Prenota chiamata: Lun–Ven 9:00–21:00 · chiamate di 15 minuti in italiano, inglese o spagnolo',
     wa_hours: 'Chat e chiamata su WhatsApp: 24 ore su 24.',
     wa_note: 'Le risponde prima un assistente automatico. Ogni richiesta è letta da una persona.',
     no_docs: 'Non invii documenti su WhatsApp.',
@@ -63,7 +63,7 @@ const COPY = {
     whatsapp: 'Chat on WhatsApp',
     waCall: 'Call on WhatsApp',
     phone: 'Call us',
-    hours: 'Book a call: Mon–Fri 9:00–18:00 (Italian time) · 15-minute calls in Italian, English or Spanish',
+    hours: 'Book a call: Mon–Fri 9:00–21:00 (Italian time) · 15-minute calls in Italian, English or Spanish',
     wa_hours: 'WhatsApp chat and calls: 24 hours a day.',
     wa_note: 'An automated assistant replies first. A person reads every request.',
     no_docs: "Please don't send documents on WhatsApp.",
@@ -77,7 +77,7 @@ const COPY = {
     whatsapp: 'Escríbanos por WhatsApp',
     waCall: 'Llamar por WhatsApp',
     phone: 'Llamar',
-    hours: 'Reservar llamada: Lun–Vie 9:00–18:00 (hora italiana) · llamadas de 15 minutos en italiano, inglés o español',
+    hours: 'Reservar llamada: Lun–Vie 9:00–21:00 (hora italiana) · llamadas de 15 minutos en italiano, inglés o español',
     wa_hours: 'Chat y llamada por WhatsApp: las 24 horas.',
     wa_note: 'Primero responde un asistente automático. Una persona lee cada solicitud.',
     no_docs: 'No envíe documentos por WhatsApp.',
@@ -282,7 +282,7 @@ describe('EC-CONTACT-1 panel', () => {
     whatsapp: 'Ci scriva su WhatsApp',
     waCall: 'Chiama su WhatsApp',
     phone: 'Chiama',
-    hours: 'Prenota chiamata: Lun–Ven 9:00–18:00',
+    hours: 'Prenota chiamata: Lun–Ven 9:00–21:00',
     waHours: 'Chat e chiamata su WhatsApp: 24 ore su 24.',
     waNote: 'Le risponde prima un assistente automatico.',
     noDocs: 'Non invii documenti su WhatsApp.',
@@ -304,7 +304,7 @@ describe('EC-CONTACT-1 panel', () => {
       />,
     );
     expect(html).toContain('Prenota chiamata');
-    expect(html).toContain('Prenota chiamata: Lun–Ven 9:00–18:00');
+    expect(html).toContain('Prenota chiamata: Lun–Ven 9:00–21:00');
     expect(html).toContain('href="/it/prenota-chiamata?product=easy_casa&amp;lang=it"');
     expect(html).not.toContain('WhatsApp');
     expect(html).not.toContain('24 ore');
