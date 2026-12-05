@@ -24,9 +24,7 @@ The report view is `/aste/analisi/[id]/report`, where `AsteReportChat` is mounte
 
 ## Book a call
 
-The public form already exists at `/{locale}/prenota-chiamata`. The button links there with `product` and `lang`. Easy Legenda also sets `motivo=easy-legenda`, which the form already accepts. The form creates a callback request. It does not confirm a slot by itself. The weekday hours under the buttons apply only to that booked call: Monday–Friday 9:00–21:00, Italian time.
-
-WhatsApp chat and a WhatsApp call have no hour limit. The panel says they are available 24 hours.
+The public form already exists at `/{locale}/prenota-chiamata`. The button links there with `product` and `lang`. Easy Legenda also sets `motivo=easy-legenda`, which the form already accepts. The form creates a callback request. It does not confirm a slot by itself. The buttons are Prenota chiamata, Ci scriva, and Ci chiami. The only lines under them are “Lun–Ven 9:00–21:00” and “WhatsApp 24 ore”. Ci chiami opens `https://wa.me/call/<digits>` whenever the WhatsApp number is set.
 
 ## Analytics
 

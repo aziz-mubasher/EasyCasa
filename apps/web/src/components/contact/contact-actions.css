@@ -51,6 +51,10 @@
   align-items: center;
 }
 
+.ca-row + .ca-row {
+  margin-top: 0.75rem;
+}
+
 .ca-link {
   display: inline-flex;
   align-items: center;

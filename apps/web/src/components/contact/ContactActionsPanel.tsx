@@ -1,5 +1,3 @@
-import type { ContactProduct } from '@/lib/contact-actions';
-
 export type ContactActionLabels = {
   call: string;
   whatsapp: string;
@@ -12,7 +10,6 @@ export type ContactActionLabels = {
 };
 
 type Props = {
-  product: ContactProduct;
   labels: ContactActionLabels;
   bookingHref: string;
   whatsappHref: string | null;
@@ -35,9 +32,19 @@ function WhatsAppIcon() {
   );
 }
 
+function PhoneIcon() {
+  return (
+    <svg className="ca-wa-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M7.2 3.5h2.1c.4 0 .8.3.9.7l.8 2.6c.1.4 0 .8-.3 1.1L9.2 9.4a12.4 12.4 0 0 0 5.4 5.4l1.5-1.5c.3-.3.7-.4 1.1-.3l2.6.8c.4.1.7.5.7.9v2.1c0 .5-.4.9-.9.9C11.2 17.7 6.3 12.8 6.3 4.4c0-.5.4-.9.9-.9Z"
+      />
+    </svg>
+  );
+}
+
 /** Visible actions. WhatsApp is omitted when there is no allowed number. */
 export function ContactActionsPanel({
-  product,
   labels,
   bookingHref,
   whatsappHref,
@@ -54,6 +61,9 @@ export function ContactActionsPanel({
         <a className="ca-link" href={bookingHref} data-ec-contact="1" data-testid="contact-call" onClick={onCall}>
           {labels.call}
         </a>
+      </div>
+      {whatsappHref || waCallHref || telHref ? (
+      <div className="ca-row">
         {whatsappHref ? (
           <a
             className="ca-link ca-link--wa"
@@ -78,6 +88,7 @@ export function ContactActionsPanel({
             data-testid="contact-wa-call"
             onClick={onWaCall}
           >
+            <PhoneIcon />
             {labels.waCall}
           </a>
         ) : null}
@@ -87,10 +98,9 @@ export function ContactActionsPanel({
           </a>
         ) : null}
       </div>
+      ) : null}
       <p className="ca-hours">{labels.hours}</p>
       {whatsappHref || waCallHref ? <p className="ca-note">{labels.waHours}</p> : null}
-      {whatsappHref ? <p className="ca-note">{labels.waNote}</p> : null}
-      {whatsappHref && product === 'easy_legenda' ? <p className="ca-note">{labels.noDocs}</p> : null}
     </>
   );
 }

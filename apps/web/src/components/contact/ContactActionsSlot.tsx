@@ -1,7 +1,6 @@
 import { ContactActionsWidget } from './ContactActionsWidget';
 import {
   contactActionsEnabled,
-  contactWaCallEnabled,
   readContactChannels,
   type ContactPageType,
   type ContactProduct,
@@ -23,7 +22,6 @@ export function ContactActionsFloat() {
       placement="float"
       waDigits={waDigits}
       phoneDigits={phoneDigits}
-      waCallEnabled={contactWaCallEnabled()}
     />
   );
 }
@@ -45,7 +43,6 @@ export function ContactActionsInline({
       product={product}
       waDigits={waDigits}
       phoneDigits={phoneDigits}
-      waCallEnabled={contactWaCallEnabled()}
     />
   );
 }
