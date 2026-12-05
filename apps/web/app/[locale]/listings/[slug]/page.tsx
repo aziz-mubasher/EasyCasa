@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { cache } from 'react';
+import * as React from 'react';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getListing } from '@/lib/api';
@@ -18,7 +18,11 @@ import { listingShowsSale } from '@/lib/listing-detail';
 import { formatProvinceName } from '@/lib/province-display';
 import type { ListingSummary } from '@easycasa/shared';
 
-const getListingCached = cache(getListing);
+// React.cache dedupes this fetch per request. @types/react 18 does not export it,
+// and `next build` fails the image on that import.
+const getListingCached = (React as unknown as { cache: <T extends typeof getListing>(fn: T) => T }).cache(
+  getListing,
+);
 
 type PageParams = { params: Promise<{ slug: string; locale: string }> };
 
