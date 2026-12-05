@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { buildService } from '@easycasa/shared';
 import { JsonLdScript } from '@/components/JsonLdScript';
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { AcquistoAssistitoPage } from '@/components/services/AcquistoAssistitoPage';
 import { routing } from '@/i18n/routing';
 
@@ -61,7 +62,7 @@ export default async function AcquistoAssistitoRoute({ params }: Props) {
   return (
     <>
       <JsonLdScript data={serviceLd} />
-      <AcquistoAssistitoPage />
+      <AcquistoAssistitoPage contact={<ContactActionsInline pageType="assisted" product="easy_casa" />} />
     </>
   );
 }

@@ -150,6 +150,7 @@ export function bindClicks(): void {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const anchor = target.closest('a');
+      if (anchor?.dataset.ecContact) return;
       const href = anchor?.getAttribute('href') ?? '';
       if (href.startsWith('tel:')) sendEvent('phone.click');
       else if (href.startsWith('mailto:')) sendEvent('email.click');

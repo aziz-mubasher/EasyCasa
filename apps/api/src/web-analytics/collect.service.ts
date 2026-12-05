@@ -132,7 +132,13 @@ export class CollectService {
       payload.t === 'engage' && payload.scrollPct != null && SCROLL.has(payload.scrollPct)
         ? payload.scrollPct
         : null;
-    const entityId = normalized.template === '/listings/:id' ? normalized.entityId : null;
+    const eventName = payload.t === 'event' ? payload.e ?? null : null;
+    const entityId =
+      eventName != null && eventName.startsWith('contact_')
+        ? null
+        : normalized.template === '/listings/:id'
+          ? normalized.entityId
+          : null;
 
     await this.db.insert(analyticsEvents).values({
       day,
@@ -154,7 +160,7 @@ export class CollectService {
       os: parsed.os,
       country: countryFromTimeZone(payload.tz),
       screenBucket: screenBucket(payload.sw),
-      eventName: payload.t === 'event' ? payload.e ?? null : null,
+      eventName,
       eventProps: props,
       engagedMs,
       scrollPct,

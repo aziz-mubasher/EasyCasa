@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { HomeIntroVideo } from '@/components/home/HomeIntroVideo';
@@ -35,9 +35,10 @@ type FaqItem = { q: string; a: string };
 
 type Props = {
   introCatalog: HomeIntroCatalog;
+  contact?: ReactNode;
 };
 
-export function ForBuyersPage({ introCatalog }: Props) {
+export function ForBuyersPage({ introCatalog, contact }: Props) {
   const t = useTranslations('forBuyers');
   const locale = useLocale();
   const [filmOpen, setFilmOpen] = useState(false);
@@ -214,6 +215,7 @@ export function ForBuyersPage({ introCatalog }: Props) {
         </div>
       </div>
 
+      {contact}
       <footer className="fb-foot">
         <div className="fb-wrap">
           <CommunitySocial locale={locale} kind="follow" headingId="soc-buyers" />

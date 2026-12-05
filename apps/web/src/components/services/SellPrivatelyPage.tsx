@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { HomeIntroVideo } from '@/components/home/HomeIntroVideo';
@@ -45,9 +45,10 @@ function StatusChip({ status, liveLabel, comingLabel }: {
 
 type Props = {
   introCatalog: HomeIntroCatalog;
+  contact?: ReactNode;
 };
 
-export function SellPrivatelyPage({ introCatalog }: Props) {
+export function SellPrivatelyPage({ introCatalog, contact }: Props) {
   const t = useTranslations('sellPrivately');
   const locale = useLocale();
   const [filmOpen, setFilmOpen] = useState(false);
@@ -229,6 +230,7 @@ export function SellPrivatelyPage({ introCatalog }: Props) {
         </div>
       </section>
 
+      {contact}
       <footer className="sp-foot">
         <div className="sp-wrap">
           <CommunitySocial locale={locale} kind="follow" headingId="soc-sell" />

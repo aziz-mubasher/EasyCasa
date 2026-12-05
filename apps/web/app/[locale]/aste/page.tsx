@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { AsteLandingPage } from '@/components/services/AsteLandingPage';
 import { AsteLabEntryBanner } from '@/components/services/AsteLabEntryBanner';
 import { routing } from '@/i18n/routing';
@@ -40,7 +41,7 @@ export default async function AsteRoute({ params }: Props) {
   return (
     <>
       {asteAnalysisRouteMounted() ? <AsteLabEntryBanner /> : null}
-      <AsteLandingPage />
+      <AsteLandingPage contact={<ContactActionsInline pageType="legenda_home" product="easy_legenda" />} />
     </>
   );
 }

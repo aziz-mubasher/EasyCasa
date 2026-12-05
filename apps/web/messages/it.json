@@ -4097,5 +4097,22 @@
       "incomplete_submission": "Documentazione incompleta — invia tutti i file richiesti.",
       "wrong_listing": "I documenti non corrispondono a questo annuncio — verifica e reinvia."
     }
+  },
+  "contact": {
+    "launcher": {
+      "label": "Contatti"
+    },
+    "call": "Prenota chiamata",
+    "whatsapp": "Ci scriva su WhatsApp",
+    "wa_call": "Chiama su WhatsApp",
+    "phone": "Chiama",
+    "hours": "Lun–Ven 9:00–18:00 · chiamate di 15 minuti in italiano, inglese o spagnolo",
+    "wa_note": "Le risponde prima un assistente automatico. Ogni richiesta è letta da una persona.",
+    "no_docs": "Non invii documenti su WhatsApp.",
+    "prefill": {
+      "easy_casa": "Buongiorno, scrivo dal sito Easy Casa Italia.",
+      "easy_legenda": "Buongiorno, scrivo dal sito Easy Legenda.",
+      "call": "Buongiorno, vorrei prenotare una chiamata."
+    }
   }
 }

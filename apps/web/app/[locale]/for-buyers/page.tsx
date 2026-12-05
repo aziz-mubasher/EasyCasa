@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { ContactActionsInline } from '@/components/contact/ContactActionsSlot';
 import { ForBuyersPage } from '@/components/services/ForBuyersPage';
 import { routing } from '@/i18n/routing';
 import { loadForBuyersIntroCatalog } from '@/lib/home-intro-video';
@@ -37,5 +38,10 @@ export default async function ForBuyersRoute({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const introCatalog = await loadForBuyersIntroCatalog();
-  return <ForBuyersPage introCatalog={introCatalog} />;
+  return (
+    <ForBuyersPage
+      introCatalog={introCatalog}
+      contact={<ContactActionsInline pageType="buyers" product="easy_casa" />}
+    />
+  );
 }

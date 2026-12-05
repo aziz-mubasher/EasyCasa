@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { MundidaDevCredit } from '@/components/MundidaDevCredit';
@@ -23,7 +24,7 @@ type Tier = {
 type Faq = { q: string; a: string };
 type SchedaRow = { dt: string; dd: string; hi?: boolean };
 
-export function AcquistoAssistitoPage() {
+export function AcquistoAssistitoPage({ contact }: { contact?: ReactNode }) {
   const locale = useLocale();
   const t = useTranslations('acquistoAssistito');
   const traps = t.raw('traps') as Trap[];
@@ -213,6 +214,7 @@ export function AcquistoAssistitoPage() {
           </div>
         </section>
 
+        {contact}
         <footer className="aa-footer">
           <div className="wrap">
             <CommunitySocial locale={locale} kind="follow" headingId="soc-acquisto" />

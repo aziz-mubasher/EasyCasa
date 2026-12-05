@@ -1,0 +1,137 @@
+/* EC-CONTACT-1. Fixed launcher does not sit in document flow (no layout shift).
+   There is no public cookie banner in this app yet (docs/phase-38.md). When one
+   is mounted with [data-cookie-banner], the widget lifts by its height. */
+
+.ca {
+  --ca-ink: var(--ink, #14212e);
+  --ca-paper: var(--paper, #f3ede1);
+  --ca-soft: var(--ink-soft, #4c5d6e);
+  --ca-line: var(--line-strong, rgba(20, 33, 46, 0.34));
+  --ca-azure: var(--azure, #2c6e9b);
+  --ca-wa: #128c7e;
+  color: var(--ca-ink);
+}
+
+.ca--float {
+  position: fixed;
+  z-index: 40;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px) + var(--ca-banner-lift, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+  max-width: calc(100vw - 2rem);
+}
+
+.ca--inline {
+  width: min(64rem, calc(100% - 2.5rem));
+  margin: 2.5rem auto 0;
+  padding: 0 0 2.5rem;
+}
+
+.ca-panel {
+  width: min(22rem, calc(100vw - 2rem));
+  background: var(--ca-paper);
+  color: var(--ca-ink);
+  border: 1px solid var(--ca-line);
+  padding: 1rem;
+  box-shadow: 0 12px 40px rgba(20, 33, 46, 0.16);
+}
+
+.ca--inline .ca-panel {
+  width: 100%;
+  box-shadow: none;
+}
+
+.ca-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.ca-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.55rem 0.95rem;
+  background: var(--ca-ink);
+  color: var(--ca-paper);
+  text-decoration: none;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  border: 1px solid var(--ca-ink);
+}
+
+.ca-link--wa {
+  background: var(--ca-paper);
+  color: var(--ca-ink);
+  border-color: var(--ca-line);
+}
+
+.ca-wa-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  color: var(--ca-wa);
+}
+
+.ca-link--phone {
+  background: transparent;
+  color: var(--ca-ink);
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  padding-inline: 0.4rem;
+}
+
+.ca-hours,
+.ca-note {
+  margin: 0.75rem 0 0;
+  color: var(--ca-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.ca-note {
+  margin-top: 0.4rem;
+}
+
+.ca-launcher {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 2px solid var(--ca-ink);
+  background: var(--ca-paper);
+  color: var(--ca-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 8px 24px rgba(20, 33, 46, 0.28);
+}
+
+.ca-launcher svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.ca-launcher:focus-visible,
+.ca-link:focus-visible {
+  outline: 2px solid var(--ca-azure);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ca,
+  .ca * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
