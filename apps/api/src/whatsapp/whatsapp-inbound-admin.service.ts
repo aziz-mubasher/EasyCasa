@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 
@@ -28,6 +29,7 @@ import {
   callPermissionTemplate,
 } from './call-permission-templates';
 import { WhatsAppLiveInboxService, archiveSendsOnLiveNumber } from './whatsapp-live-inbox.service';
+import { VoiceCallsService } from './voice/voice-calls.service';
 import { WaPresenceService } from './wa-presence';
 import { WhatsAppJourneyService } from './whatsapp-journey.service';
 
@@ -125,6 +127,7 @@ export class WhatsAppInboundAdminService {
     private readonly presence: WaPresenceService,
     @InjectConfig() private readonly config: ApiConfig,
     private readonly live: WhatsAppLiveInboxService,
+    @Optional() private readonly voiceCalls?: VoiceCallsService,
   ) {}
 
   /** Lightweight inbox stats for the EC WhatsApp shell (no PII). */
@@ -330,6 +333,9 @@ export class WhatsAppInboundAdminService {
         phoneNumberId: waInboundMessages.phoneNumberId,
         messageType: waInboundMessages.messageType,
         body: waInboundMessages.body,
+        modality: waInboundMessages.modality,
+        transcript: waInboundMessages.transcript,
+        durationS: waInboundMessages.durationS,
         contactName: waInboundMessages.contactName,
         receivedAt: waInboundMessages.receivedAt,
         windowExpiresAt: waInboundMessages.windowExpiresAt,
@@ -411,6 +417,9 @@ export class WhatsAppInboundAdminService {
       at: string;
       messageType: string;
       body: string | null;
+      modality?: string | null;
+      transcript?: string | null;
+      durationS?: number | null;
       providerMessageId: string | null;
       phoneNumberId: string | null;
       contactName: string | null;
@@ -429,7 +438,10 @@ export class WhatsAppInboundAdminService {
       id: r.id,
       at: r.receivedAt.toISOString(),
       messageType: r.messageType,
-      body: r.body,
+      body: r.modality === 'voice' && r.transcript ? `${voiceClock(r.durationS)}\n${r.transcript}` : r.body,
+      modality: r.modality ?? null,
+      transcript: r.transcript ?? null,
+      durationS: r.durationS ?? null,
       providerMessageId: r.providerMessageId,
       phoneNumberId: r.phoneNumberId,
       contactName: r.contactName,
@@ -903,6 +915,7 @@ export class WhatsAppInboundAdminService {
       windowOpen: expires ? now < expires : false,
       windowRemainingMs: expires ? Math.max(0, expires.getTime() - now.getTime()) : null,
       conversationHref: `#whatsapp/${waHandleFor(row.waId, this.config.WA_HANDLE_SECRET)}`,
+      voiceCalls: this.voiceCalls ? await this.voiceCalls.listForLead(row.id) : [],
       calls: calls.map((call) => ({
         id: call.id,
         status: call.status,
@@ -914,6 +927,34 @@ export class WhatsAppInboundAdminService {
         reminderSentAt: call.reminderSentAt?.toISOString() ?? null,
       })),
     };
+  }
+
+  /**
+   * Playing a recording is a reveal. The audit row is written before any bytes
+   * are read. There is no public URL.
+   */
+  async openVoiceRecording(leadId: string, callId: string, actorUserId: string) {
+    if (!this.voiceCalls) throw new NotFoundException('Recording not found');
+    let auditId: string;
+    try {
+      const recorded = await this.audit.record({
+        actorUserId,
+        action: 'whatsapp_call_recording_reveal',
+        resourceType: 'wa_voice_call',
+        resourceId: callId,
+        reason: `lead ${leadId}`,
+      });
+      auditId = recorded.id;
+    } catch {
+      throw new InternalServerErrorException('audit write failed — reveal aborted');
+    }
+    const auditRows = await this.db
+      .select({ id: adminAuditLog.id })
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.id, auditId))
+      .limit(1);
+    if (!auditRows.length) throw new InternalServerErrorException('audit write failed — reveal aborted');
+    return this.voiceCalls.openRecording(leadId, callId);
   }
 
   async assignLead(id: string, ownerUserId: string, actorUserId: string) {
@@ -1104,4 +1145,12 @@ function callLanguageName(locale: string, callLanguage: string): string {
 function metaLanguage(templateName: string, locale: string): string {
   const templates = templateCorpus.templates as Record<string, Record<string, { meta_language: string }>>;
   return templates[templateName]?.[locale]?.meta_language ?? locale;
+}
+
+function voiceClock(durationS: number | null): string {
+  if (durationS == null || durationS < 0) return '🎤';
+  const total = Math.round(durationS);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `🎤 ${minutes}:${String(seconds).padStart(2, '0')}`;
 }

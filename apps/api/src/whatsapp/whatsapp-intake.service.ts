@@ -19,6 +19,11 @@ import templateCorpus from './intake/EC_WA_templates_v1.json';
 import { approvedLanguageCodes, chooseTemplateLocale, reminderDue, workingMinutes } from './intake/rules';
 import { parseTranslation, translateSystem, translateUser, type TranslateDirection } from './intake/translate-assist';
 import { consultantBotAction, emptySession, reduceIntake, type IntakeSession, type InboundTurn, type Outbound } from './intake/machine';
+import { VoiceNotesService } from './voice/voice-notes.service';
+import { deliverVoicePlan, planVoiceReply } from './voice/plan-reply';
+import { voiceManifest, type VoiceManifest } from './voice/manifest';
+import { voiceString } from './voice/pack';
+import { waVoiceNotUnderstood, waVoiceRepliesSent, waVoiceTextFallback } from '../observability/metrics';
 import { parseSummary, summaryUserMessage, SUMMARY_SYSTEM, type SummaryInput } from './intake/summary';
 
 const SWEEP_MS = 15 * 60 * 1000;
@@ -45,8 +50,13 @@ function readSession(raw: unknown): IntakeSession | null {
   };
 }
 
+const NOTICE_MS = 24 * 60 * 60 * 1000;
+
 function turnFromRow(row: typeof waInboundMessages.$inferSelect): InboundTurn {
   const at = row.receivedAt.toISOString();
+  if (row.modality === 'voice' && row.transcript && !row.sttFailed) {
+    return { kind: 'text', modality: 'voice', text: row.transcript, at };
+  }
   if (MEDIA_TYPES.has(row.messageType)) {
     return { kind: 'media', mediaType: row.messageType, at };
   }
@@ -82,6 +92,7 @@ export class WhatsAppIntakeService implements OnModuleInit, OnModuleDestroy {
     private readonly email: EmailService,
     private readonly journey: WhatsAppJourneyService,
     private readonly leadAlerts: WhatsAppLeadAlertService,
+    private readonly voiceNotes: VoiceNotesService,
     @Optional() @Inject(CRM_REPOSITORY) private readonly crm?: CrmRepository,
   ) {}
 
@@ -120,10 +131,34 @@ export class WhatsAppIntakeService implements OnModuleInit, OnModuleDestroy {
 
   async handleInboundRow(id: string): Promise<void> {
     const rows = await this.db.select().from(waInboundMessages).where(eq(waInboundMessages.id, id)).limit(1);
-    const row = rows[0];
+    let row = rows[0];
     if (!row) return;
     const contact = await this.ensureContact(row);
     if (contact.blockedAt || contact.contactType === 'client') return;
+
+    let session = readSession(contact.intakeState);
+    const knownLocale = session?.locale ?? (contact.language && pickerLocales().includes(contact.language) ? contact.language : null);
+    let localeFromVoice: string | null = null;
+    if (row.messageType === 'audio') {
+      const accepted = await this.voiceNotes.accept(row.id, knownLocale);
+      const reloaded = await this.db.select().from(waInboundMessages).where(eq(waInboundMessages.id, id)).limit(1);
+      row = reloaded[0] ?? row;
+      if (accepted.kind === 'failed') {
+        if (contact.voicePausedAt) return;
+        if (accepted.handoff) {
+          await this.handoffVoiceFailures(row.waId, session, knownLocale);
+          return;
+        }
+        const locale = knownLocale ?? 'en';
+        await this.sendAll(row.waId, [{
+          type: 'text',
+          body: voiceString(locale, 'voice.not_understood'),
+          voice: { key: 'voice.not_understood' },
+        }], { modality: 'voice', locale, disclosureDue: false, langNoticeDue: false });
+        return;
+      }
+      if (accepted.kind === 'ready') localeFromVoice = accepted.localeToSet;
+    }
 
     if (this.config.WA_CONSULTANT_REPLY_ENABLED && contact.consultantRepliedAt) {
       const turn = turnFromRow(row);
@@ -131,12 +166,11 @@ export class WhatsAppIntakeService implements OnModuleInit, OnModuleDestroy {
       if (action === 'silent') return;
       if (action === 'media') {
         const locale = (corpus.locales as readonly string[]).includes(contact.language ?? '') ? contact.language! : 'en';
-        await this.sendAll(row.waId, [{ type: 'text', body: text(locale, 'intake.media_refused') }]);
+        await this.sendAll(row.waId, [{ type: 'text', body: text(locale, 'intake.media_refused'), voice: { key: 'intake.media_refused' } }]);
         return;
       }
     }
 
-    let session = readSession(contact.intakeState);
     if (session && row.receivedAt.getTime() - Date.parse(session.lastCustomerAt) >= PARTIAL_AFTER_MS) {
       await this.writeLead(contact.waId, session, 'partial', null);
       session = null;
@@ -144,11 +178,32 @@ export class WhatsAppIntakeService implements OnModuleInit, OnModuleDestroy {
     if (!session?.locale && contact.language && pickerLocales().includes(contact.language)) {
       session = { ...(session ?? emptySession(row.receivedAt.toISOString())), locale: contact.language };
     }
-    const result = reduceIntake(session, turnFromRow(row));
-    const send = await this.sendAll(row.waId, result.outbound);
+    if (!session?.locale && localeFromVoice) {
+      session = { ...(session ?? emptySession(row.receivedAt.toISOString())), locale: localeFromVoice };
+      await this.db.update(waContacts).set({ language: localeFromVoice, updatedAt: new Date() }).where(eq(waContacts.waId, row.waId));
+    }
+    const turn = turnFromRow(row);
+    const result = reduceIntake(session, turn);
+    if (turn.modality === 'voice' && result.outbound.some((message) => message.voice?.key === 'voice.not_understood')) {
+      waVoiceNotUnderstood.inc();
+    }
+    const now = Date.now();
+    const send = await this.sendAll(row.waId, result.outbound, {
+      modality: turn.modality === 'voice' ? 'voice' : 'text',
+      locale: result.session.locale,
+      disclosureDue: !contact.voiceDisclosureAt || now - contact.voiceDisclosureAt.getTime() >= NOTICE_MS,
+      langNoticeDue: !contact.voiceLangNoticeAt || now - contact.voiceLangNoticeAt.getTime() >= NOTICE_MS,
+    });
     if (!send.ok) {
       this.log.warn(`intake send failed id=${row.id} reason=${send.reason}`);
       return;
+    }
+    if (send.disclosureSent || send.langNoticeSent) {
+      await this.db.update(waContacts).set({
+        voiceDisclosureAt: send.disclosureSent ? new Date() : contact.voiceDisclosureAt,
+        voiceLangNoticeAt: send.langNoticeSent ? new Date() : contact.voiceLangNoticeAt,
+        updatedAt: new Date(),
+      }).where(eq(waContacts.waId, row.waId));
     }
     if (result.handoff && result.session.route && result.session.locale) {
       await this.writeLead(row.waId, result.session, 'complete', result.handoff.contactPref);
@@ -157,6 +212,16 @@ export class WhatsAppIntakeService implements OnModuleInit, OnModuleDestroy {
       await this.saveSession(row.waId, result.session);
     }
     await this.audit(row, result.outbound, send.messageId);
+  }
+
+  private async handoffVoiceFailures(waId: string, session: IntakeSession | null, locale: string | null): Promise<void> {
+    const at = new Date().toISOString();
+    const next = session ?? emptySession(at);
+    if (!next.locale) next.locale = locale ?? 'en';
+    if (!next.route) next.route = 'route_human';
+    await this.db.update(waContacts).set({ voicePausedAt: new Date(), updatedAt: new Date() }).where(eq(waContacts.waId, waId));
+    await this.writeLead(waId, next, 'partial', null);
+    await this.saveSession(waId, null);
   }
 
   async sweepPartial(now = new Date()): Promise<number> {
@@ -210,19 +275,36 @@ export class WhatsAppIntakeService implements OnModuleInit, OnModuleDestroy {
     await this.db.update(waContacts).set({ intakeState: session, updatedAt: new Date() }).where(eq(waContacts.waId, waId));
   }
 
-  private async sendAll(waId: string, messages: Outbound[]): Promise<{ ok: boolean; reason?: string; messageId: string | null }> {
+  private async sendAll(
+    waId: string,
+    messages: Outbound[],
+    voice?: { modality: 'text' | 'voice'; locale: string | null; disclosureDue: boolean; langNoticeDue: boolean; manifest?: VoiceManifest },
+  ): Promise<{ ok: boolean; reason?: string; messageId: string | null; disclosureSent: boolean; langNoticeSent: boolean }> {
     const to = toE164(waId);
-    let messageId: string | null = null;
-    for (const message of messages) {
-      const sent = message.type === 'text'
-        ? await this.cloud.sendText(to, message.body)
-        : message.type === 'buttons'
-          ? await this.cloud.sendInteractiveButtons(to, message.body, message.buttons)
-          : await this.cloud.sendInteractiveList(to, message.body, message.button, message.rows);
-      if (!sent.ok) return { ok: false, reason: sent.reason, messageId };
-      messageId = sent.messageId ?? messageId;
-    }
-    return { ok: true, messageId };
+    const plan = planVoiceReply({
+      messages,
+      locale: voice?.locale ?? null,
+      inboundModality: voice?.modality ?? 'text',
+      replyEnabled: this.config.WA_VOICE_REPLY_ENABLED,
+      approvedLocales: this.config.WA_VOICE_REPLY_LOCALES,
+      manifest: voice?.manifest ?? voiceManifest,
+      disclosureDue: voice?.disclosureDue ?? false,
+      langNoticeDue: voice?.langNoticeDue ?? false,
+    });
+    for (const reason of plan.fallbacks) waVoiceTextFallback.inc({ reason });
+    const delivered = await deliverVoicePlan(plan, {
+      audio: (url) => this.cloud.sendVoiceNote(to, url),
+      text: (body) => this.cloud.sendText(to, body),
+      buttons: (body, buttons) => this.cloud.sendInteractiveButtons(to, body, buttons),
+      list: (body, button, rows) => this.cloud.sendInteractiveList(to, body, button, rows),
+    }, {
+      audioFailed: () => {
+        waVoiceTextFallback.inc({ reason: 'send_failed' });
+        this.log.warn('voice note send failed; text still goes out');
+      },
+      audioSent: () => waVoiceRepliesSent.inc({ locale: voice?.locale ?? 'und' }),
+    });
+    return { ...delivered, disclosureSent: plan.disclosureSent, langNoticeSent: plan.langNoticeSent };
   }
 
   private async audit(row: typeof waInboundMessages.$inferSelect, messages: Outbound[], messageId: string | null): Promise<void> {
