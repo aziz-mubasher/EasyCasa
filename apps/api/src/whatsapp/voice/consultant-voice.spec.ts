@@ -20,7 +20,7 @@ import {
   sweepLostConsultantRenders,
   type VoiceRenderDeps,
 } from './consultant-voice';
-import { encodeConsultantOpus } from './consultant-encode';
+import { CONSULTANT_PCM_HZ, encodeConsultantOpus } from './consultant-encode';
 import type { VoiceManifest } from './manifest';
 import { voiceString } from './pack';
 import { CLIP_MAX_BYTES, estimateOpusBytes, sha256 } from './spoken';
@@ -352,12 +352,15 @@ describe('consultant voice recovery', () => {
 
   it('transcodes through pipes to 32 kb/s mono 48 kHz and writes no temp file', async () => {
     const source = readFileSync(join(process.cwd(), 'src/whatsapp/voice/consultant-encode.ts'), 'utf8');
+    const tts = readFileSync(join(process.cwd(), 'src/whatsapp/voice/consultant-tts.ts'), 'utf8');
     expect(source).not.toMatch(/writeFile|createWriteStream|mkdtemp|tmpdir|\/tmp/);
+    expect(tts).toContain('CONSULTANT_PCM_FORMAT');
+    expect(tts).not.toContain('pcm_44100');
     expect(source).toContain("'-b:a', '32k'");
     expect(source).toContain("'-ar', '48000'");
     const probe = spawnSync('ffprobe', ['-version']);
     expect(probe.status).toBe(0);
-    const samples = 44_100;
+    const samples = CONSULTANT_PCM_HZ;
     const pcm = Buffer.alloc(samples * 2);
     for (let i = 0; i < samples; i += 1) {
       pcm.writeInt16LE(((i * 17) % 40_001) - 20_000, i * 2);
@@ -377,7 +380,7 @@ describe('consultant voice recovery', () => {
     expect(stream?.codec_name).toBe('opus');
     expect(stream?.sample_rate).toBe('48000');
     expect(stream?.channels).toBe(1);
-    const bitsPerSecond = (ogg.length * 8) / (samples / 44_100);
+    const bitsPerSecond = (ogg.length * 8) / (samples / CONSULTANT_PCM_HZ);
     expect(bitsPerSecond).toBeGreaterThan(24_000);
     expect(bitsPerSecond).toBeLessThan(48_000);
   });
