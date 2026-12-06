@@ -34,7 +34,7 @@ export function WhatsAppOperatorDock({
   aiBusy,
   aiError,
   voiceEnabled,
-  voiceLocales,
+  voices,
   capReached,
   previewBusy,
   previewUrls,
@@ -58,7 +58,7 @@ export function WhatsAppOperatorDock({
   aiBusy: boolean;
   aiError: string | null;
   voiceEnabled: boolean;
-  voiceLocales: readonly string[];
+  voices: readonly { locale: string; name: string }[];
   capReached: boolean;
   previewBusy: boolean;
   previewUrls: readonly string[];
@@ -103,7 +103,8 @@ export function WhatsAppOperatorDock({
     onCompose(next, locale);
   }
 
-  const voiceLocaleOk = voiceLocales.includes(locale);
+  const persona = voices.find((row) => row.locale === locale) ?? null;
+  const voiceLocaleOk = Boolean(persona);
   const canMakeVoice = Boolean(
     voiceEnabled
     && canReply
@@ -220,7 +221,7 @@ export function WhatsAppOperatorDock({
               disabled={!canMakeVoice}
               onClick={makeVoice}
             >
-              {previewBusy ? 'Making voice note…' : 'Make voice note'}
+              {previewBusy ? 'Making voice note…' : persona ? `Make voice note · ${persona.name}` : 'Make voice note'}
             </button>
           ) : null}
           <button
@@ -289,7 +290,7 @@ export function WhatsAppOperatorDock({
             {previewUrls.map((url) => (
               <audio key={url} controls src={url} />
             ))}
-            <p className="muted">{CONSULTANT_VOICE_ADMIN['toggle.on_hint']}</p>
+            <p className="muted">{persona ? `${persona.name}. ${CONSULTANT_VOICE_ADMIN['toggle.on_hint']}` : CONSULTANT_VOICE_ADMIN['toggle.on_hint']}</p>
             <div className="ecwa__voice-send">
               <button
                 type="button"

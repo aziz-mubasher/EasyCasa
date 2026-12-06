@@ -145,6 +145,7 @@ const DetailSchema = z.object({
     linkSentence: z.string(),
     locale: z.string().nullable(),
     voiceLocales: z.array(z.string()).optional(),
+    voices: z.array(z.object({ locale: z.string(), name: z.string() })).optional(),
   }).optional(),
 });
 
@@ -997,7 +998,7 @@ export function WhatsAppInbound() {
                 aiBusy={composeAi.isPending || translateAi.isPending}
                 aiError={aiError}
                 voiceEnabled={Boolean(voicePlan?.enabled)}
-                voiceLocales={voicePlan?.voiceLocales ?? []}
+                voices={voicePlan?.voices ?? []}
                 capReached={Boolean(voicePlan && voicePlan.charsThisMonth >= voicePlan.charCap)}
                 previewBusy={previewBusy}
                 previewUrls={voicePreviewUrls}

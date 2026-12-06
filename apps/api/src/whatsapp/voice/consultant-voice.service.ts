@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { spokenLength } from '@easycasa/shared';
-import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm';
 
 import type { ApiConfig } from '../../config';
 import { InjectConfig } from '../../config/inject-config.decorator';
@@ -76,6 +76,10 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
     this.timer.unref?.();
   }
 
+  private modelFor(decision: { ttsModel: string | null }): string {
+    return decision.ttsModel || this.config.ELEVENLABS_TTS_MODEL_RUNTIME || 'eleven_v3';
+  }
+
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -131,7 +135,7 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
         .from(waThreadOutbound)
         .where(and(
           eq(waThreadOutbound.waId, waId),
-          eq(waThreadOutbound.modality, 'voice+text'),
+          or(eq(waThreadOutbound.modality, 'voice'), eq(waThreadOutbound.modality, 'voice+text')),
           eq(waThreadOutbound.voiceStatus, 'sent'),
           isNull(waThreadOutbound.voiceFallbackReason),
           gte(waThreadOutbound.sentAt, windowStart),
@@ -161,7 +165,7 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
       const pcm = await this.tts.synthesize({
         text: piece,
         voiceId: decision.voiceId,
-        model: this.config.ELEVENLABS_TTS_MODEL_RUNTIME || 'eleven_v3',
+        model: this.modelFor(decision),
       });
       const ogg = await encodeConsultantOpus(pcm);
       parts.push(ogg);
@@ -190,8 +194,8 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
     const started = Date.now();
     const decision = input.decision;
     const voiceId = decision.voiceId ?? '';
-    const model = this.config.ELEVENLABS_TTS_MODEL_RUNTIME || 'eleven_v3';
-    const disclosureText = decision.disclosureDue && decision.disclosureUrls.length === 0 && decision.locale
+    const model = this.modelFor(decision);
+    const disclosureText = decision.disclosureDue && decision.disclosureUrls.length === 0 && !decision.disclosureSpoken && decision.locale
       ? voiceString(decision.locale, 'voice.consultant_disclosure')
       : null;
     const result = await renderConsultantVoice({

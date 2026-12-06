@@ -1,7 +1,8 @@
 import { consultantSpoken, spokenLength } from '@easycasa/shared';
 
-import { CLIP_MAX_BYTES, estimateOpusBytes, estimateSpokenSeconds, sha256, splitSpoken, VOICE_BY_LOCALE } from './spoken';
-import { lookupClip, type VoiceManifest } from './manifest';
+import { consultantDisclosureSentence, consultantPersona } from './consultant-personas';
+import { CLIP_MAX_BYTES, estimateOpusBytes, estimateSpokenSeconds, sha256, splitSpoken } from './spoken';
+import type { VoiceManifest } from './manifest';
 import { voiceString } from './pack';
 
 export const CONSULTANT_VOICE_TIMEOUT_MS = 20_000;
@@ -34,6 +35,10 @@ export type ConsultantVoiceDecision = {
   reason: ConsultantFallbackReason | null;
   locale: string | null;
   voiceId: string | null;
+  persona: string | null;
+  ttsModel: string | null;
+  /** The disclosure sentence is the start of the spoken note, in this same voice. */
+  disclosureSpoken: boolean;
   spoken: string;
   spokenSha: string;
   sentSha: string;
@@ -64,21 +69,26 @@ export function decideConsultantVoice(input: {
   maxSeconds?: number;
 }): ConsultantVoiceDecision {
   const locale = input.locale?.trim() || null;
+  const persona = consultantPersona(locale);
   const linkSentence = locale ? voiceString(locale, 'voice.link_in_text') : '';
   const spoken = consultantSpoken(input.text, linkSentence);
-  const voiceId = locale ? VOICE_BY_LOCALE[locale] ?? null : null;
+  const disclosureSentence = input.disclosureDue && persona ? consultantDisclosureSentence(persona.locale) : '';
+  const uttered = [disclosureSentence, spoken].filter(Boolean).join(' ').trim();
   const base = {
     enabled: input.enabled,
     locale,
-    voiceId,
+    voiceId: persona?.voiceId ?? null,
+    persona: persona?.name ?? null,
+    ttsModel: persona?.ttsModel ?? null,
     spoken,
-    spokenSha: sha256(spoken),
+    spokenSha: sha256(uttered),
     sentSha: sha256(input.text),
     maxChars: input.maxChars,
     charsThisMonth: input.charsThisMonth,
     charCap: input.charCap,
     linkSentence,
     disclosureDue: false,
+    disclosureSpoken: false,
     disclosureUrls: [] as string[],
     pieces: [] as string[],
   };
@@ -89,27 +99,26 @@ export function decideConsultantVoice(input: {
 
   let reason: ConsultantFallbackReason | null = null;
   if (!input.windowOpen) reason = 'window_closed';
-  else if (!locale || !input.approvedLocales.includes(locale)) reason = 'locale_off';
-  else if (!voiceId) reason = 'no_voice';
+  else if (!locale) reason = 'locale_off';
+  else if (!persona) reason = 'no_voice';
+  else if (!input.operatorRequested && !input.approvedLocales.includes(locale)) reason = 'locale_off';
   else if (!input.operatorRequested && input.latestModality !== 'voice') reason = 'last_was_text';
-  else if (input.maxSeconds != null && estimateSpokenSeconds(spoken) >= input.maxSeconds) reason = 'too_long';
-  else if (spokenLength(spoken) > input.maxChars) reason = 'too_long';
+  else if (input.maxSeconds != null && estimateSpokenSeconds(uttered) >= input.maxSeconds) reason = 'too_long';
+  else if (spokenLength(uttered) > input.maxChars) reason = 'too_long';
   else if (input.charsThisMonth >= input.charCap) reason = 'cap_reached';
 
   if (reason) return { ...base, eligible: false, reason };
 
-  const pieces = consultantVoicePieces(spoken);
+  const pieces = consultantVoicePieces(uttered);
   if (!pieces.ok) return { ...base, eligible: false, reason: 'too_long' };
 
-  const disclosure = input.disclosureDue
-    ? lookupClip(input.manifest, 'voice.consultant_disclosure', locale!, voiceString(locale!, 'voice.consultant_disclosure'))
-    : null;
   return {
     ...base,
     eligible: true,
     reason: null,
     disclosureDue: input.disclosureDue,
-    disclosureUrls: disclosure?.ok ? disclosure.urls : [],
+    disclosureSpoken: Boolean(disclosureSentence),
+    disclosureUrls: [],
     pieces: pieces.pieces,
   };
 }
@@ -358,10 +367,11 @@ export type DisclosureMode = 'clip' | 'text' | 'none';
 export function consultantDisclosureMode(input: {
   disclosureDue: boolean;
   disclosureUrls: readonly string[];
+  disclosureSpoken?: boolean;
   locale: string | null;
 }): DisclosureMode {
   if (!input.disclosureDue) return 'none';
-  if (input.disclosureUrls.length > 0) return 'clip';
+  if (input.disclosureUrls.length > 0 || input.disclosureSpoken) return 'clip';
   return input.locale ? 'text' : 'none';
 }
 
