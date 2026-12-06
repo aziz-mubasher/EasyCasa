@@ -5,11 +5,10 @@ export type ScribeResult =
   | { ok: false; reason: 'not_configured' | 'http' | 'empty' };
 
 /**
- * ElevenLabs Scribe. Voice notes are transcribed by ElevenLabs as our processor.
- * We delete the audio immediately after transcription.
- * `enable_logging=false` is sent. It is not a zero-retention guarantee, and
- * nothing customer-facing may say the provider never stores the audio.
- * The raw JSON is not stored.
+ * ElevenLabs Scribe for a voice note shorter than 30 seconds.
+ * Zero-retention mode is not requested: this account rejects it.
+ * The caller wipes the bytes. The raw JSON is not stored.
+ * Nothing customer-facing may say the provider never stores the audio.
  */
 export class ScribeClient {
   constructor(
@@ -24,11 +23,10 @@ export class ScribeClient {
     form.set('model_id', this.config.ELEVENLABS_STT_MODEL || 'scribe_v2');
     form.set('tag_audio_events', 'false');
     form.set('diarize', 'false');
-    form.set('enable_logging', 'false');
     if (languageCode) form.set('language_code', languageCode);
     form.set('file', new Blob([new Uint8Array(bytes)]), 'note.ogg');
     const base = this.config.ELEVENLABS_API_BASE_URL.replace(/\/$/, '');
-    const res = await this.fetchFn(`${base}/v1/speech-to-text?enable_logging=false`, {
+    const res = await this.fetchFn(`${base}/v1/speech-to-text`, {
       method: 'POST',
       headers: { 'xi-api-key': key },
       body: form,
