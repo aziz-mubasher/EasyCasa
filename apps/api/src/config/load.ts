@@ -115,6 +115,14 @@ const Schema = z
         if (!Number.isInteger(days) || days <= 0) return null;
         return days;
       }),
+    /**
+     * Post-call webhook allowlist. Other workspace agents (Banks4All, Scuola
+     * Video, SV) are acknowledged and not stored. Comma-separated. Empty rejects all.
+     */
+    EC_CALL_AGENT_IDS: z
+      .string()
+      .default('agent_4101m7mysnsyfv7v1bwh9gjp0r7b')
+      .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean)),
     /** Desk grant HMAC. Empty rejects every desk call. Not the webhook secret. */
     DESK_TO_EASYCASA_SECRET: z.string().default(''),
     /** xi-api-key. Superadmin playback, and the live WhatsApp inbox. The bytes are not stored. */

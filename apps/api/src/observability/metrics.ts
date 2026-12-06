@@ -87,6 +87,12 @@ export const waVoiceTextFallback = new Counter({
   labelNames: ['reason'] as const,
   registers: [registry],
 });
+export const waVoiceCallsRejectedAgent = new Counter({
+  name: 'wa_voice_calls_rejected_agent_total',
+  help: 'Post-call webhooks whose agent_id is outside EC_CALL_AGENT_IDS',
+  labelNames: ['agent'] as const,
+  registers: [registry],
+});
 export const waVoiceCallsReceived = new Counter({
   name: 'wa_voice_calls_received_total',
   help: 'WhatsApp calls recorded from the ElevenLabs post-call webhook',

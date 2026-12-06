@@ -12,7 +12,7 @@ ALTER TABLE wa_inbound_messages
   ADD COLUMN IF NOT EXISTS provider_media_id text;
 
 COMMENT ON COLUMN wa_inbound_messages.transcript IS
-  'Scrubbed speech-to-text. The audio bytes are discarded and are not in this row.';
+  'Scrubbed speech-to-text. Transcribed by ElevenLabs as our processor. We delete the audio immediately after transcription. enable_logging=false is not a zero-retention guarantee.';
 COMMENT ON COLUMN wa_inbound_messages.audio_discarded_at IS
   'Set when the in-memory voice-note buffer was dropped. Null if the note was not fetched.';
 

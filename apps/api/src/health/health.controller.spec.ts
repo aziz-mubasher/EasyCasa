@@ -190,6 +190,7 @@ function stubConfig(over: Partial<ApiConfig> = {}): ApiConfig {
     WA_VOICE_MAX_BYTES: over.WA_VOICE_MAX_BYTES ?? 16 * 1024 * 1024,
     WA_VOICE_CLIP_BASE_URL: over.WA_VOICE_CLIP_BASE_URL ?? '',
     CALL_RECORDING_RETENTION_DAYS: over.CALL_RECORDING_RETENTION_DAYS ?? null,
+    EC_CALL_AGENT_IDS: over.EC_CALL_AGENT_IDS ?? ['agent_4101m7mysnsyfv7v1bwh9gjp0r7b'],
   };
 }
 

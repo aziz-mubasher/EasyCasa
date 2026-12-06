@@ -15,7 +15,8 @@ import { numberWords, VOICE_LOCALES, voiceString } from './pack';
 import { deliverVoicePlan, planVoiceReply } from './plan-reply';
 import { planClips, reviewHtml } from './render-plan';
 import { scrubTranscript } from './scrub-transcript';
-import { sha256, disclosureSpoken, DISCLOSURE_VOICE_KEY } from './spoken';
+import { sha256, disclosureSpoken, DISCLOSURE_VOICE_KEY, splitSpoken, estimateOpusBytes, CLIP_MAX_BYTES } from './spoken';
+import { voiceManifest } from './manifest';
 import { VoiceNotesService } from './voice-notes.service';
 import { VoiceCallsService } from './voice-calls.service';
 import { recordingRetainUntil, parsePostCall } from './post-call';
@@ -358,10 +359,11 @@ describe('post-call recordings', () => {
     return signElevenLabs(body, SECRET, Math.floor(now.getTime() / 1000));
   }
 
-  function event(callback = true) {
+  function event(callback = true, agentId = 'agent_4101m7mysnsyfv7v1bwh9gjp0r7b') {
     return JSON.stringify({
       type: 'post_call_transcription',
       data: {
+        agent_id: agentId,
         conversation_id: 'conv-1',
         metadata: {
           start_time_unix_secs: 1765000000,
@@ -424,7 +426,7 @@ describe('post-call recordings', () => {
     };
     const svc = new VoiceCallsService(
       db as never,
-      { ELEVENLABS_WEBHOOK_SECRET: SECRET, CALL_RECORDING_RETENTION_DAYS: retention, ELEVENLABS_API_KEY: 'key', ELEVENLABS_API_BASE_URL: 'https://api.elevenlabs.io' } as never,
+      { ELEVENLABS_WEBHOOK_SECRET: SECRET, CALL_RECORDING_RETENTION_DAYS: retention, EC_CALL_AGENT_IDS: ['agent_4101m7mysnsyfv7v1bwh9gjp0r7b'], ELEVENLABS_API_KEY: 'key', ELEVENLABS_API_BASE_URL: 'https://api.elevenlabs.io' } as never,
       recordings as never,
       crm as never,
     );
@@ -434,6 +436,16 @@ describe('post-call recordings', () => {
     } as never;
     return { svc, db, recordings, crm };
   }
+
+  it('stores nothing when the agent is not the EasyCasa call agent', async () => {
+    const { svc, db, crm, recordings } = service(null);
+    const now = new Date('2026-12-06T10:00:00.000Z');
+    const body = event(true, 'agent_other_workspace');
+    await expect(svc.ingest(body, signed(body, now), now)).resolves.toMatchObject({ received: true, ignored: 'agent' });
+    expect(db.inserts).toHaveLength(0);
+    expect(crm.createTask).not.toHaveBeenCalled();
+    expect(recordings.put).not.toHaveBeenCalled();
+  });
 
   it('rejects a bad signature', async () => {
     const { svc } = service(null);
@@ -572,6 +584,50 @@ describe('render plan', () => {
     const html = reviewHtml('it', [{ key: 'welcome.disclosure', spoken: 'Le risponde un assistente automatico', src: null, seconds: 3 }]);
     expect(html).toContain('Le risponde un assistente automatico');
     expect(html).toContain('<audio');
+  });
+
+  it('splits an oversized string into ordered parts and keeps the manifest under 500 KB', () => {
+    const sentence = 'Questa frase resta sotto il limite del messaggio vocale. ';
+    const spoken = sentence.repeat(80).trim();
+    const parts = splitSpoken(spoken);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) expect(estimateOpusBytes(part)).toBeLessThanOrEqual(CLIP_MAX_BYTES);
+    expect(parts.join(' ')).toBe(spoken);
+    for (const row of voiceManifest.clips) {
+      expect(row.bytes).toBeLessThanOrEqual(CLIP_MAX_BYTES);
+    }
+    const digest = sha256(spoken);
+    const manifest: VoiceManifest = {
+      schema: 'test',
+      clips: [1, 2].map((part) => ({
+        string_key: 'long.body',
+        locale: 'it',
+        key: `part-${part}`,
+        url: `https://clips.example/${part}.ogg`,
+        duration_s: 40,
+        bytes: 1000,
+        part,
+        parts: 2,
+        voice_id: 'voice',
+        model: 'eleven_v3',
+        text_sha: digest,
+        rendered_at: '2026-12-06T00:00:00.000Z',
+      })),
+    };
+    const plan = planVoiceReply({
+      messages: [{ type: 'text', body: spoken, voice: { key: 'long.body' } }],
+      locale: 'it',
+      inboundModality: 'voice',
+      replyEnabled: true,
+      approvedLocales: ['it'],
+      manifest,
+      disclosureDue: false,
+      langNoticeDue: false,
+    });
+    expect(plan.sends.filter((item) => item.kind === 'audio').map((item) => item.kind === 'audio' ? item.url : '')).toEqual([
+      'https://clips.example/1.ogg',
+      'https://clips.example/2.ogg',
+    ]);
   });
 });
 

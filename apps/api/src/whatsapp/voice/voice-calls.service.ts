@@ -10,12 +10,13 @@ import { waCallRequests, waIntakeLeads, waVoiceCalls } from '../../db/schema';
 import {
   waVoiceCallCallbacks,
   waVoiceCallsReceived,
+  waVoiceCallsRejectedAgent,
   waVoiceRecordingsDeleted,
   waVoiceRecordingsStored,
 } from '../../observability/metrics';
 import { verifyElevenLabsSignature } from '../../callbacks/signature';
 import { asVoiceLocale } from './pack';
-import { parsePostCall, recordingRetainUntil, type ParsedPostCall } from './post-call';
+import { agentIdOf, parsePostCall, recordingRetainUntil, type ParsedPostCall } from './post-call';
 import { CALL_RECORDING_BUCKET, ElevenLabsConvai, VoiceRecordingStore } from './recording-store';
 
 const SWEEP_MS = 15 * 60 * 1000;
@@ -68,6 +69,13 @@ export class VoiceCallsService implements OnModuleInit, OnModuleDestroy {
       body = JSON.parse(rawBody);
     } catch {
       return { received: true, ignored: 'not-json' };
+    }
+    const agentId = agentIdOf(body);
+    if (!this.config.EC_CALL_AGENT_IDS.includes(agentId)) {
+      const label = (agentId || 'missing').slice(0, 80);
+      waVoiceCallsRejectedAgent.inc({ agent: label });
+      this.log.warn(`post-call ignored agent=${label}`);
+      return { received: true, ignored: 'agent' };
     }
     const parsed = parsePostCall(body, now);
     if ('ignore' in parsed) return { received: true, ignored: parsed.ignore };

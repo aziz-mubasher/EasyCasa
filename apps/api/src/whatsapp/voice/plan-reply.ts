@@ -87,7 +87,7 @@ export function planVoiceReply(input: PlanInput): ReplyPlan {
       const spoken = disclosureSpoken(locale);
       const clip = lookupClip(input.manifest, DISCLOSURE_VOICE_KEY, locale, spoken);
       if (clip.ok) {
-        audios.push({ kind: 'audio', url: clip.url, key: DISCLOSURE_VOICE_KEY });
+        for (const url of clip.urls) audios.push({ kind: 'audio', url, key: DISCLOSURE_VOICE_KEY });
         disclosureSent = true;
       } else {
         fallbacks.push(clip.reason);
@@ -106,7 +106,7 @@ export function planVoiceReply(input: PlanInput): ReplyPlan {
         fallbacks.push(clip.reason);
         continue;
       }
-      audios.push({ kind: 'audio', url: clip.url, key: spec.key });
+      for (const url of clip.urls) audios.push({ kind: 'audio', url, key: spec.key });
     }
   }
 

@@ -11,7 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { planClips, reviewHtml, type PlannedClip } from './render-plan';
-import { SYNTHETIC_AUDIO_COMMENT, SYNTHETIC_AUDIO_ENCODER } from './spoken';
+import { CLIP_MAX_BYTES, SYNTHETIC_AUDIO_COMMENT, SYNTHETIC_AUDIO_ENCODER } from './spoken';
 
 const PRONUNCIATION = [
   { type: 'alias', string_to_replace: 'Easy Casa Italia', alias: 'Easy Casa Italia' },
@@ -29,13 +29,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const model = process.env.ELEVENLABS_TTS_MODEL?.trim() || undefined;
   const hindi = process.env.EC_VOICE_ID_HI?.trim() || null;
   const { clips, skippedLocales } = planClips({ model, hindiVoiceId: hindi });
-  const failed = clips.filter((clip) => clip.length === 'fail');
-  const warned = clips.filter((clip) => clip.length === 'warn');
-  for (const clip of warned) {
-    console.warn(`warn ${clip.locale} ${clip.string_key} ~${clip.seconds.toFixed(0)}s`);
-  }
-  for (const clip of failed) {
-    console.error(`fail ${clip.locale} ${clip.string_key} ~${clip.seconds.toFixed(0)}s — shorten the copy`);
+  const warned = new Set<string>();
+  for (const clip of clips) {
+    if (clip.length !== 'warn') continue;
+    const mark = `${clip.locale}:${clip.string_key}`;
+    if (warned.has(mark)) continue;
+    warned.add(mark);
+    console.warn(`warn ${clip.locale} ${clip.string_key} over ~60s — shorten the copy if you can`);
   }
   if (skippedLocales.length) console.log(`skipped locales (no voice id): ${skippedLocales.join(', ')}`);
   console.log(`planned ${clips.length} clips`);
@@ -62,9 +62,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const key = process.env.ELEVENLABS_TTS_API_KEY?.trim() ?? '';
   if (planOnly || !key) {
     if (!key) console.error('ELEVENLABS_TTS_API_KEY is unset. Review HTML lists the text only. No audio was rendered.');
-    return failed.length ? 1 : 0;
+    return 0;
   }
-  if (failed.length) return 1;
 
   const base = (process.env.ELEVENLABS_API_BASE_URL?.trim() || 'https://api.elevenlabs.io').replace(/\/$/, '');
   const dictionary = await ensureDictionary(base, key);
@@ -74,6 +73,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const rendered = [];
   for (const clip of clips) {
     const audio = await renderOne(base, key, clip, dictionary);
+    if (audio.length > CLIP_MAX_BYTES) {
+      console.error(`fail ${clip.locale} ${clip.string_key} part ${clip.part}/${clip.parts} is ${audio.length} bytes`);
+      return 1;
+    }
     const url = clipBase ? `${clipBase}/${clip.locale}/${clip.object_key}.ogg` : '';
     rendered.push({
       string_key: clip.string_key,
@@ -81,6 +84,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       key: clip.object_key,
       url,
       duration_s: Math.round(clip.seconds),
+      bytes: audio.length,
+      part: clip.part,
+      parts: clip.parts,
       voice_id: clip.voice_id,
       model: clip.model,
       text_sha: clip.text_sha,
@@ -117,10 +123,11 @@ async function ensureDictionary(base: string, key: string): Promise<DictionaryLo
 }
 
 async function renderOne(base: string, key: string, clip: PlannedClip, dictionary: DictionaryLocator): Promise<Buffer> {
-  const url = `${base}/v1/text-to-speech/${clip.voice_id}?output_format=opus_48000_64`;
+  // pcm_44100 is 16-bit mono. ffmpeg always makes 32 kb/s Opus. Native opus_48000_64 is 64 kb/s.
+  const url = `${base}/v1/text-to-speech/${clip.voice_id}?output_format=pcm_44100`;
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/ogg' },
+    headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'application/octet-stream' },
     body: JSON.stringify({
       text: clip.spoken,
       model_id: clip.model,
@@ -129,12 +136,22 @@ async function renderOne(base: string, key: string, clip: PlannedClip, dictionar
   });
   if (!res.ok) throw new Error(`tts ${clip.locale} ${clip.string_key} ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
-  const ogg = bytes.subarray(0, 4).toString('ascii') === 'OggS' ? bytes : await transcode(bytes);
-  return tagOgg(ogg);
+  return tagOgg(await transcode(bytes));
 }
 
 function transcode(bytes: Buffer): Promise<Buffer> {
-  return runFfmpeg(['-i', 'pipe:0', '-c:a', 'libopus', '-ac', '1', '-ar', '48000', '-f', 'ogg', 'pipe:1'], bytes);
+  const wav = bytes.subarray(0, 4).toString('ascii') === 'RIFF';
+  const input = wav ? ['-i', 'pipe:0'] : ['-f', 's16le', '-ar', '44100', '-ac', '1', '-i', 'pipe:0'];
+  return runFfmpeg([
+    ...input,
+    '-c:a', 'libopus',
+    '-b:a', '32k',
+    '-ac', '1',
+    '-ar', '48000',
+    '-application', 'voip',
+    '-f', 'ogg',
+    'pipe:1',
+  ], bytes);
 }
 
 function tagOgg(bytes: Buffer): Promise<Buffer> {

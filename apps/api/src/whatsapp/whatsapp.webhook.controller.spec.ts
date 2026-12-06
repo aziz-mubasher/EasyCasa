@@ -102,6 +102,34 @@ describe('WhatsAppWebhookController (EC-17 signature)', () => {
     expect(whatsapp.ingestWebhookPayload).toHaveBeenCalledOnce();
   });
 
+  it('returns 200 before a slow after-persist finishes, and a failed one does not fail the webhook', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    whatsapp.ingestWebhookPayload.mockResolvedValue(['id-1']);
+    whatsapp.handleInboundAfterPersist.mockReturnValue(gate);
+    controller = new WhatsAppWebhookController(
+      whatsapp as unknown as WhatsAppService,
+      hub as never,
+      ecConsult as never,
+      { WHATSAPP_APP_SECRET: SECRET, WHATSAPP_VERIFY_TOKEN: 'v' } as never,
+    );
+    const raw = Buffer.from('{"entry":[]}');
+    const pending = controller.receive(req(raw), sign(raw));
+    const winner = await Promise.race([
+      pending.then(() => 'http'),
+      new Promise((resolve) => setTimeout(() => resolve('still-open'), 30)),
+    ]);
+    expect(winner).toBe('http');
+    await expect(pending).resolves.toEqual({ received: true });
+    release();
+    await gate;
+
+    whatsapp.handleInboundAfterPersist.mockRejectedValue(new Error('scribe down'));
+    await expect(controller.receive(req(raw), sign(raw))).resolves.toEqual({ received: true });
+  });
+
   it('schedules after-persist for new ids without awaiting', async () => {
     whatsapp.ingestWebhookPayload.mockResolvedValue(['id-1']);
     controller = new WhatsAppWebhookController(

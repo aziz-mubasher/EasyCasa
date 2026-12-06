@@ -117,6 +117,15 @@ export function parsePostCall(body: unknown, now = new Date()): ParsedPostCall |
   };
 }
 
+/** `data.agent_id`, then the envelope, then metadata. Empty when the payload names nobody. */
+export function agentIdOf(body: unknown): string {
+  const event = asRecord(body);
+  const data = asRecord(event?.data);
+  const meta = asRecord(data?.metadata);
+  const raw = data?.agent_id ?? event?.agent_id ?? meta?.agent_id;
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
 export function recordingRetainUntil(startedAt: Date, retentionDays: number | null): Date | null {
   if (retentionDays == null) return null;
   return new Date(startedAt.getTime() + retentionDays * 24 * 60 * 60 * 1000);

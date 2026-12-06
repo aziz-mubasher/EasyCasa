@@ -60,17 +60,50 @@ export function composeMenuSpoken(locale: string, question: string, labels: stri
   return `${questionSpoken} ${options} ${voiceString(locale, 'voice.say_number')}`.trim();
 }
 
-/** Rough speech length. The render tool warns above 60s and fails above 120s. */
+/** WhatsApp shows the inline player only at 512 KB or below. Clips stay under this. */
+export const CLIP_MAX_BYTES = 500 * 1024;
+
+/** Opus mono 48 kHz at 32 kb/s, the render bitrate (`-application voip`). */
+export const CLIP_BITRATE_BPS = 32_000;
+
+/** Rough speech length. The render tool warns above 60s. Size, not duration, is the hard gate. */
 export function estimateSpokenSeconds(spoken: string): number {
   const chars = spoken.replace(/\s+/g, ' ').trim().length;
   return chars / 14;
 }
 
-export function spokenLengthIssue(spoken: string): 'ok' | 'warn' | 'fail' {
-  const seconds = estimateSpokenSeconds(spoken);
-  if (seconds > 120) return 'fail';
-  if (seconds > 60) return 'warn';
-  return 'ok';
+export function estimateOpusBytes(spoken: string): number {
+  return Math.ceil(estimateSpokenSeconds(spoken) * (CLIP_BITRATE_BPS / 8));
+}
+
+export function spokenLengthIssue(spoken: string): 'ok' | 'warn' {
+  return estimateSpokenSeconds(spoken) > 60 ? 'warn' : 'ok';
+}
+
+/**
+ * Split spoken text into consecutive parts that should each fit in 500 KB.
+ * Breaks only on a sentence boundary. A single sentence that is still too
+ * long is returned as its own part so the render tool can fail it.
+ */
+export function splitSpoken(spoken: string, maxBytes = CLIP_MAX_BYTES): string[] {
+  const text = spoken.replace(/\s+/g, ' ').trim();
+  if (!text) return [];
+  if (estimateOpusBytes(text) <= maxBytes) return [text];
+  const sentences = text.split(/(?<=[.!?।۔])\s+/u).map((part) => part.trim()).filter(Boolean);
+  if (sentences.length <= 1) return [text];
+  const parts: string[] = [];
+  let current = '';
+  for (const sentence of sentences) {
+    const next = current ? `${current} ${sentence}` : sentence;
+    if (current && estimateOpusBytes(next) > maxBytes) {
+      parts.push(current);
+      current = sentence;
+    } else {
+      current = next;
+    }
+  }
+  if (current) parts.push(current);
+  return parts;
 }
 
 const CUSTOMER_PARAM = /name|date|city|phone|email|text|answer|preference|free/i;

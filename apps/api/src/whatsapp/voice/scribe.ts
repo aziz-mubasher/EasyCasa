@@ -5,9 +5,11 @@ export type ScribeResult =
   | { ok: false; reason: 'not_configured' | 'http' | 'empty' };
 
 /**
- * ElevenLabs Scribe. `enable_logging=false` is sent because the speech-to-text
- * API accepts it on accounts with zero-retention. It is not a guarantee on
- * every tier: zero retention is a workspace setting. The raw JSON is not stored.
+ * ElevenLabs Scribe. Voice notes are transcribed by ElevenLabs as our processor.
+ * We delete the audio immediately after transcription.
+ * `enable_logging=false` is sent. It is not a zero-retention guarantee, and
+ * nothing customer-facing may say the provider never stores the audio.
+ * The raw JSON is not stored.
  */
 export class ScribeClient {
   constructor(

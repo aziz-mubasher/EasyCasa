@@ -72,11 +72,12 @@ Whenever you add a variable in code, add it here and to `.env.example`.
 | WA_VOICE_IN_ENABLED | api | Transcribe inbound WhatsApp voice notes (`audio.voice`). Default `false` (today's media refusal). |
 | WA_VOICE_REPLY_ENABLED | api | Allow pre-rendered voice replies. Default `false`. |
 | WA_VOICE_REPLY_LOCALES | api | Comma list of locales whose clips AZM has listened to. Default empty. |
-| ELEVENLABS_STT_API_KEY | api | Speech-to-text scoped key for Scribe. Not the playback key. Empty disables transcription. |
+| ELEVENLABS_STT_API_KEY | api | Speech-to-text scoped key for Scribe. Not the playback key. Empty disables transcription. `enable_logging=false` is sent and is not a zero-retention guarantee. Customer copy: transcribed by ElevenLabs as our processor; we delete the audio immediately after transcription. |
 | ELEVENLABS_STT_MODEL | api | Default `scribe_v2`. |
 | WA_VOICE_MAX_BYTES | api | Default 16777216 (16 MB). Larger voice notes are not transcribed. |
 | WA_VOICE_CLIP_BASE_URL | api | Public HTTPS base for non-personal clip files. Meta fetches the link. |
 | CALL_RECORDING_RETENTION_DAYS | api | No default. Unset or invalid means call recordings are not copied. Set with counsel. |
+| EC_CALL_AGENT_IDS | api | Comma-separated ElevenLabs agent ids whose post-call webhooks may be stored. Default `agent_4101m7mysnsyfv7v1bwh9gjp0r7b`. Any other agent is counted and discarded. |
 | ELEVENLABS_TTS_API_KEY | operator | Render tool only (`tools/wa-voice/render.ts`). Never set on the API. |
 | WHATSAPP_LIVE_PHONE_NUMBER_ID | api | Easy Casa Italia WhatsApp phone number id. Default `1448737268325965`. Not a secret. |
 | WHATSAPP_LIVE_AGENT_ID | api | ElevenLabs front-desk agent for that number. Default `agent_4101m7mysnsyfv7v1bwh9gjp0r7b`. |

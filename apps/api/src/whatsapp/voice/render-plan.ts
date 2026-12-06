@@ -7,6 +7,7 @@ import {
   DISCLOSURE_VOICE_KEY,
   estimateSpokenSeconds,
   sha256,
+  splitSpoken,
   spokenLengthIssue,
   VOICE_BY_LOCALE,
   VOICE_MODEL_DEFAULT,
@@ -17,18 +18,23 @@ export type PlannedClip = {
   locale: string;
   voice_id: string;
   model: string;
+  /** This part's spoken text. */
   spoken: string;
+  /** Hash of the full string, shared by every part, so a copy change stales all of them. */
   text_sha: string;
   object_key: string;
+  part: number;
+  parts: number;
   seconds: number;
-  length: 'ok' | 'warn' | 'fail';
+  length: 'ok' | 'warn';
 };
 
 const PACK_KEYS = ['voice.not_understood', 'voice.link_in_text', 'voice.say_number'] as const;
 
 /**
  * Every clip the operator renders. Hindi is skipped until EC_VOICE_ID_HI is set.
- * A clip over ~120s is listed with length `fail` and must not be uploaded.
+ * A string estimated over 500 KB is split on sentence boundaries into ordered parts.
+ * Speech over ~60s is marked `warn`. The byte cap is enforced after transcode.
  */
 export function planClips(options: { model?: string; hindiVoiceId?: string | null } = {}): {
   clips: PlannedClip[];
@@ -56,19 +62,25 @@ export function planClips(options: { model?: string; hindiVoiceId?: string | nul
     }
     rows.push({ key: DISCLOSURE_VOICE_KEY, spoken: disclosureSpoken(locale) });
     for (const row of rows) {
-      const objectKey = clipObjectKey(locale, voiceId, model, row.spoken);
-      if (seen.has(objectKey)) continue;
-      seen.add(objectKey);
-      clips.push({
-        string_key: row.key,
-        locale,
-        voice_id: voiceId,
-        model,
-        spoken: row.spoken,
-        text_sha: sha256(row.spoken),
-        object_key: objectKey,
-        seconds: estimateSpokenSeconds(row.spoken),
-        length: spokenLengthIssue(row.spoken),
+      const parts = splitSpoken(row.spoken);
+      const textSha = sha256(row.spoken);
+      parts.forEach((spoken, index) => {
+        const objectKey = clipObjectKey(locale, voiceId, model, spoken);
+        if (seen.has(objectKey)) return;
+        seen.add(objectKey);
+        clips.push({
+          string_key: row.key,
+          locale,
+          voice_id: voiceId,
+          model,
+          spoken,
+          text_sha: textSha,
+          object_key: objectKey,
+          part: index + 1,
+          parts: parts.length,
+          seconds: estimateSpokenSeconds(spoken),
+          length: spokenLengthIssue(row.spoken),
+        });
       });
     }
   }
