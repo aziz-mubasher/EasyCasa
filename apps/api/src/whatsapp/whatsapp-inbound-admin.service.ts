@@ -32,8 +32,8 @@ import {
 import { WhatsAppLiveInboxService, archiveSendsOnLiveNumber } from './whatsapp-live-inbox.service';
 import { VoiceCallsService } from './voice/voice-calls.service';
 import { consultantDisclosureMode } from './voice/consultant-voice';
+import { consultantVoiceRoster } from './voice/consultant-personas';
 import { VOICE_NOTE_MAX_SECONDS } from './voice/note-duration';
-import { VOICE_BY_LOCALE } from './voice/spoken';
 import { ConsultantVoiceService } from './voice/consultant-voice.service';
 import { waAiForbiddenReason, isCreditAdviceDraft } from './whatsapp-ai.prompts';
 import { waConsultantVoiceFallback } from '../observability/metrics';
@@ -860,9 +860,8 @@ export class WhatsAppInboundAdminService {
     leadLocale: string | null,
   ) {
     const locale = leadLocale ?? contactLanguage;
-    const voiceLocales = (this.config.WA_VOICE_REPLY_LOCALES ?? []).filter(
-      (code) => typeof VOICE_BY_LOCALE[code] === 'string',
-    );
+    const voices = this.consultantVoice ? consultantVoiceRoster() : [];
+    const voiceLocales = voices.map((row) => row.locale);
     const empty = {
       enabled: false,
       eligible: false,
@@ -873,8 +872,9 @@ export class WhatsAppInboundAdminService {
       linkSentence: '',
       locale,
       voiceLocales,
+      voices,
     };
-    if (!this.consultantVoice) return { ...empty, voiceLocales: [] as string[] };
+    if (!this.consultantVoice) return { ...empty, voiceLocales: [] as string[], voices: [] as { locale: string; name: string }[] };
     try {
       const decision = await this.consultantDecision(waId, expires, now, locale, '');
       if (!decision) return empty;
@@ -889,6 +889,7 @@ export class WhatsAppInboundAdminService {
         locale: decision.locale,
         spokenChars: spokenLength(decision.spoken),
         voiceLocales,
+        voices,
       };
     } catch (err) {
       this.log.warn(`consultant voice panel skipped: ${err instanceof Error ? err.message : 'unknown'}`);

@@ -23,6 +23,7 @@ import {
 import { CONSULTANT_PCM_HZ, encodeConsultantOpus } from './consultant-encode';
 import type { VoiceManifest } from './manifest';
 import { voiceString } from './pack';
+import { consultantPersona } from './consultant-personas';
 import { CLIP_MAX_BYTES, estimateOpusBytes, sha256 } from './spoken';
 
 const disclosure = voiceString('it', 'voice.consultant_disclosure');
@@ -93,11 +94,16 @@ function deps(over: Partial<VoiceRenderDeps> = {}): VoiceRenderDeps & { order: s
 }
 
 describe('consultant voice decision', () => {
-  it('voices an Italian voice-note lead inside the window, disclosure first', () => {
+  it('voices an Italian voice-note lead inside the window, disclosure first, in Giulia’s voice', () => {
     const row = decision();
     expect(row.eligible).toBe(true);
-    expect(row.disclosureUrls).toEqual(['https://clips.example/it/disclosure.ogg']);
-    expect(row.pieces).toEqual([consultantSpoken(row.spoken, '') || row.spoken]);
+    expect(row.persona).toBe('Giulia');
+    expect(row.voiceId).toBe('yqYUuLveKQAg3xn3wYbI');
+    expect(row.ttsModel).toBe('eleven_v4_turbo');
+    expect(row.disclosureUrls).toEqual([]);
+    expect(row.disclosureSpoken).toBe(true);
+    expect(row.pieces.join(' ').startsWith(disclosure)).toBe(true);
+    expect(row.pieces.join(' ')).toContain('Buongiorno, la richiamiamo domani.');
   });
 
   it('keeps text when the latest inbound is text', () => {
@@ -110,6 +116,31 @@ describe('consultant voice decision', () => {
     const row = decision({ latestModality: 'text', operatorRequested: true, maxSeconds: 30 });
     expect(row.eligible).toBe(true);
     expect(row.locale).toBe('it');
+    expect(row.persona).toBe('Giulia');
+  });
+
+  it('uses the Banks4All community voice even when that language is not on the old allowlist', () => {
+    const row = decision({
+      locale: 'ur',
+      approvedLocales: ['it'],
+      latestModality: 'text',
+      operatorRequested: true,
+      maxSeconds: 30,
+      disclosureDue: false,
+    });
+    expect(row.eligible).toBe(true);
+    expect(row.persona).toBe('Aima');
+    expect(row.voiceId).toBe('pzcyKOReoWeslII1eYsm');
+    expect(row.ttsModel).toBe('eleven_v3_conversational');
+    expect(consultantPersona('pa')?.name).toBe('Noor');
+    expect(consultantPersona('pnb')?.voiceId).toBe(consultantPersona('pa')?.voiceId);
+    expect(consultantPersona('es')?.name).toBe('María');
+    expect(consultantPersona('en')?.name).toBe('Blessing');
+    expect(consultantPersona('hi')?.name).toBe('Priya');
+    expect(consultantPersona('bn')?.name).toBe('Nusrat');
+    expect(consultantPersona('ar')?.name).toBe('Fatima');
+    expect(consultantPersona('fr')?.name).toBe('Aminata');
+    expect(consultantPersona('de')).toBeNull();
   });
 
   it('refuses an operator voice note at 30 seconds or more', () => {
@@ -123,8 +154,8 @@ describe('consultant voice decision', () => {
     expect(row.reason).toBe('too_long');
   });
 
-  it('disables Hindi until a voice exists', () => {
-    const row = decision({ locale: 'hi', approvedLocales: ['hi'] });
+  it('keeps text when the language has no community voice', () => {
+    const row = decision({ locale: 'de', approvedLocales: ['de'], operatorRequested: true });
     expect(row.eligible).toBe(false);
     expect(row.reason).toBe('no_voice');
     expect(row.voiceId).toBeNull();
@@ -183,7 +214,8 @@ describe('consultant voice render', () => {
       timeoutMs: 20_000,
     }, ports);
     expect(result.voiced).toBe(true);
-    expect(result.order[0]).toContain('disclosure.ogg');
+    expect(result.order[0]).toContain('audio:');
+    expect(ports.texts[0]).toContain(disclosure);
     expect(result.order.at(-1)).toBe('text');
 
     const voiceOnly = await renderConsultantVoice({
@@ -324,7 +356,8 @@ describe('consultant voice recovery', () => {
   it('sends the disclosure as text until the clip exists, and never both', async () => {
     const sentence = voiceString('it', 'voice.consultant_disclosure');
     const missing = decision({ disclosureDue: true, manifest: { schema: 'ec-wa-voice-manifest/1', clips: [] } });
-    expect(consultantDisclosureMode(missing)).toBe('text');
+    expect(consultantDisclosureMode(missing)).toBe('clip');
+    expect(missing.disclosureSpoken).toBe(true);
     const ports = deps();
     const spoken = await renderConsultantVoice({
       finalText: 'Buongiorno, la richiamiamo domani.',
@@ -341,12 +374,13 @@ describe('consultant voice recovery', () => {
 
     const present = decision({ disclosureDue: true });
     expect(consultantDisclosureMode(present)).toBe('clip');
+    expect(present.disclosureSpoken).toBe(true);
     const clip = deps();
     const voiced = await renderConsultantVoice({
       finalText: 'Buongiorno, la richiamiamo domani.',
       spokenSha: present.spokenSha,
       pieces: present.pieces,
-      disclosureUrls: present.disclosureUrls,
+      disclosureUrls: ['https://clips.example/it/disclosure.ogg'],
       disclosureText: sentence,
       timeoutMs: 20_000,
     }, clip);
