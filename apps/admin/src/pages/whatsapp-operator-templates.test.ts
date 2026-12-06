@@ -70,7 +70,10 @@ describe('WhatsApp operator templates', () => {
     expect(DOCK).toContain('resolveCallInviteName');
     expect(DOCK).toContain('formName');
     expect(DOCK).toContain('onCompose');
-    expect(DOCK).toContain('Draft in ${languageName}');
+    expect(DOCK).toContain('Write message');
+    expect(DOCK).toContain('Make voice note');
+    expect(DOCK).toContain('Send voice note');
+    expect(DOCK).toContain('toggle.on_hint');
     expect(DOCK).toContain('Latest → EN');
     expect(DOCK).toContain('Claude never sends');
   });

@@ -34,15 +34,13 @@ export function WhatsAppOperatorDock({
   aiBusy,
   aiError,
   voiceEnabled,
-  voiceEligible,
-  voiceReason,
-  voiceOn,
-  spokenChars,
-  maxChars,
+  voiceLocales,
   capReached,
   previewBusy,
-  onVoiceOn,
-  onPreview,
+  previewUrls,
+  onMakeVoice,
+  onSendVoice,
+  onVoiceLocale,
   onReplyText,
   onSend,
   onCompose,
@@ -60,15 +58,13 @@ export function WhatsAppOperatorDock({
   aiBusy: boolean;
   aiError: string | null;
   voiceEnabled: boolean;
-  voiceEligible: boolean;
-  voiceReason: string | null;
-  voiceOn: boolean;
-  spokenChars: number;
-  maxChars: number;
+  voiceLocales: readonly string[];
   capReached: boolean;
   previewBusy: boolean;
-  onVoiceOn: (next: boolean) => void;
-  onPreview: () => void;
+  previewUrls: readonly string[];
+  onMakeVoice: (prompt: string, locale: WaReplyDockLocale) => void;
+  onSendVoice: (mode: 'voice' | 'both') => void;
+  onVoiceLocale: () => void;
   onReplyText: (next: string) => void;
   onSend: (body?: string) => void;
   onCompose: (prompt: string, locale: WaAiLocale) => void;
@@ -107,6 +103,23 @@ export function WhatsAppOperatorDock({
     onCompose(next, locale);
   }
 
+  const voiceLocaleOk = voiceLocales.includes(locale);
+  const canMakeVoice = Boolean(
+    voiceEnabled
+    && canReply
+    && voiceLocaleOk
+    && !capReached
+    && !previewBusy
+    && !aiBusy
+    && !sending
+    && (replyText.trim() || (prompt.trim() && claudeCanDraft)),
+  );
+
+  function makeVoice() {
+    if (!canMakeVoice) return;
+    onMakeVoice(prompt.trim(), locale);
+  }
+
   return (
     <div className="ecwa__dock">
       <div className="ecwa__dock-bar">
@@ -114,7 +127,10 @@ export function WhatsAppOperatorDock({
           <span className="ec-sr-only">Reply language</span>
           <select
             value={locale}
-            onChange={(e) => setLocale(parseWaReplyDockLocale(e.target.value))}
+            onChange={(e) => {
+              setLocale(parseWaReplyDockLocale(e.target.value));
+              onVoiceLocale();
+            }}
             aria-label="Reply language"
           >
             {WA_REPLY_DOCK_LOCALES.map((code) => (
@@ -176,7 +192,7 @@ export function WhatsAppOperatorDock({
           maxLength={2000}
           placeholder={
             aiEnabled
-              ? `Describe the reply in English — Claude writes it in ${languageName}`
+              ? `What should the ${languageName} message say?`
               : 'Claude unavailable — set ANTHROPIC_API_KEY on the API'
           }
           value={prompt}
@@ -195,8 +211,18 @@ export function WhatsAppOperatorDock({
             className="btn btn--sm"
             disabled={!claudeCanDraft || !aiEnabled || aiBusy || !prompt.trim()}
           >
-            {aiBusy ? 'Drafting…' : claudeCanDraft ? `Draft in ${languageName}` : 'Draft unavailable'}
+            {aiBusy ? 'Writing…' : claudeCanDraft ? 'Write message' : 'Draft unavailable'}
           </button>
+          {voiceEnabled ? (
+            <button
+              type="button"
+              className="btn btn--sm"
+              disabled={!canMakeVoice}
+              onClick={makeVoice}
+            >
+              {previewBusy ? 'Making voice note…' : 'Make voice note'}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn--sm"
@@ -207,9 +233,12 @@ export function WhatsAppOperatorDock({
           </button>
         </div>
         {aiError ? <p className="error ecwa__composer-error">{aiError}</p> : null}
+        {voiceEnabled && !voiceLocaleOk ? (
+          <p className="muted ecwa__ai-hint">{CONSULTANT_VOICE_ADMIN['reason.no_voice_lang']}</p>
+        ) : null}
         <p className="muted ecwa__ai-hint">
-          Review the draft, then Send. Claude never sends on its own. No offers, caparra, or price
-          advice.
+          Write message fills the reply. Make voice note lets you listen first. Claude never sends
+          on its own. No offers, caparra, or price advice.
         </p>
       </form>
       ) : null}
@@ -246,27 +275,6 @@ export function WhatsAppOperatorDock({
             }}
           />
           <div className="ecwa__send-stack">
-            {voiceEnabled ? (
-              <label className="ecwa__voice-toggle">
-                <input
-                  type="checkbox"
-                  checked={voiceEligible && voiceOn}
-                  disabled={!voiceEligible || sending}
-                  onChange={(e) => onVoiceOn(e.target.checked)}
-                />
-                <span>🎤 Voice + text</span>
-              </label>
-            ) : null}
-            {voiceEnabled ? (
-              <button
-                type="button"
-                className="btn btn--sm"
-                disabled={!voiceEligible || sending || previewBusy || !replyText.trim()}
-                onClick={onPreview}
-              >
-                {previewBusy ? '…' : '▶ Preview'}
-              </button>
-            ) : null}
             <button
               type="submit"
               className="btn ecwa__send"
@@ -276,25 +284,36 @@ export function WhatsAppOperatorDock({
             </button>
           </div>
         </div>
-        {voiceEnabled && voiceEligible && voiceOn ? (
-          <p className="muted ecwa__voice-count">{`${spokenChars} / ${maxChars}`}</p>
-        ) : null}
-        {voiceEnabled && voiceEligible && voiceOn ? (
-          <p className="muted">{CONSULTANT_VOICE_ADMIN['toggle.on_hint']}</p>
-        ) : null}
-        {voiceEnabled && !voiceEligible && voiceReasonText(voiceReason) ? (
-          <p className="muted">{voiceReasonText(voiceReason)}</p>
+        {previewUrls.length > 0 ? (
+          <div className="ecwa__voice-player">
+            {previewUrls.map((url) => (
+              <audio key={url} controls src={url} />
+            ))}
+            <p className="muted">{CONSULTANT_VOICE_ADMIN['toggle.on_hint']}</p>
+            <div className="ecwa__voice-send">
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={!canReply || sending || !replyText.trim()}
+                onClick={() => onSendVoice('voice')}
+              >
+                Send voice note
+              </button>
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={!canReply || sending || !replyText.trim()}
+                onClick={() => onSendVoice('both')}
+              >
+                Send voice + text
+              </button>
+            </div>
+          </div>
         ) : null}
         {replyError ? <p className="error ecwa__composer-error">{replyError}</p> : null}
       </form>
     </div>
   );
-}
-
-function voiceReasonText(reason: string | null): string | null {
-  if (!reason) return null;
-  const key = `reason.${reason}` as keyof typeof CONSULTANT_VOICE_ADMIN;
-  return key in CONSULTANT_VOICE_ADMIN ? CONSULTANT_VOICE_ADMIN[key] : null;
 }
 
 function TemplateChip({

@@ -59,6 +59,9 @@ describe('compose prompts', () => {
     expect(system).toContain('T04 row 12');
     expect(system).toContain('sanabilità');
     expect(system).toContain('is not a refusal');
+    expect(system).toContain('same length');
+    expect(system).not.toContain('2–6 sentences');
+    expect(system).not.toContain('You may point to easycasaita.com');
     expect(system).not.toContain('mutuo / credit advice or lender routing');
     expect(system).not.toMatch(/provvigione on conclusion as a feature/i);
 
@@ -69,6 +72,7 @@ describe('compose prompts', () => {
     });
     expect(user).toContain('Invite them to book a viewing in Brescia');
     expect(user).toContain('Customer: السلام علیکم');
+    expect(user).toContain('same length');
   });
 
   it('translate system stays extract-and-cite, not advice', () => {

@@ -100,10 +100,21 @@ class ReplyBody {
   @IsBoolean()
   machineTranslated?: boolean;
 
-  /** When true and the lead is eligible, Send also speaks the final text. */
+  /** When true, send the reply as a voice note in `locale`. */
   @IsOptional()
   @IsBoolean()
   voice?: boolean;
+
+  /** Voice note without a following text bubble. */
+  @IsOptional()
+  @IsBoolean()
+  voiceOnly?: boolean;
+
+  /** Language of the note. The operator's choice, not the customer's stored locale. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(8)
+  locale?: string;
 }
 
 class BlockBody {
@@ -168,6 +179,8 @@ export class WhatsAppInboundAdminController {
       originalBody: body.originalBody,
       machineTranslated: body.machineTranslated,
       voice: body.voice,
+      voiceOnly: body.voiceOnly,
+      locale: body.locale,
     });
   }
 
@@ -177,7 +190,7 @@ export class WhatsAppInboundAdminController {
     @Param('handle') handle: string,
     @Body() body: ReplyBody,
   ) {
-    return this.inboundAdmin.previewConsultantVoice(handle, body.body, new Date());
+    return this.inboundAdmin.previewConsultantVoice(handle, body.body, new Date(), body.locale);
   }
 
   @Post(':handle/follow-up')

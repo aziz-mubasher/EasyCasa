@@ -2,7 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
-import { CONSULTANT_VOICE_ADMIN, consultantSpoken, spokenLength } from '@easycasa/shared';
+import {
+  CONSULTANT_VOICE_ADMIN,
+  CONSULTANT_VOICE_NOTE_MAX_SECONDS,
+  consultantSpoken,
+  estimateConsultantSeconds,
+} from '@easycasa/shared';
+import type { WaReplyDockLocale } from '@easycasa/shared';
 
 import { useApi } from '../api';
 import { Badge } from '../components/ui';
@@ -138,6 +144,7 @@ const DetailSchema = z.object({
     charCap: z.number(),
     linkSentence: z.string(),
     locale: z.string().nullable(),
+    voiceLocales: z.array(z.string()).optional(),
   }).optional(),
 });
 
@@ -238,9 +245,19 @@ export function WhatsAppInbound() {
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState('');
   const [composeTab, setComposeTab] = useState<'reply' | 'template' | 'notes'>('reply');
-  const [voiceOn, setVoiceOn] = useState(true);
   const [voicePending, setVoicePending] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [voicePreviewUrls, setVoicePreviewUrls] = useState<string[]>([]);
+  const previewBody = useRef('');
+  const voiceLocale = useRef('');
+  function replaceVoicePreview(next: string[]) {
+    setVoicePreviewUrls((current) => {
+      for (const url of current) {
+        if (!next.includes(url)) URL.revokeObjectURL(url);
+      }
+      return next;
+    });
+  }
   const threadScrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const templateForHandle = useRef<string | null>(null);
@@ -260,8 +277,9 @@ export function WhatsAppInbound() {
     setTranslations({});
     setNoteText('');
     setComposeTab('reply');
-    setVoiceOn(true);
     setVoicePending(false);
+    previewBody.current = '';
+    replaceVoicePreview([]);
     stickToBottom.current = true;
   }, [selectedHandle]);
 
@@ -371,7 +389,7 @@ export function WhatsAppInbound() {
         await api.composeWhatsAppAi(selectedHandle, {
           prompt: input.prompt,
           locale: input.locale,
-          includeThread: true,
+          includeThread: false,
         }),
       );
     },
@@ -381,6 +399,8 @@ export function WhatsAppInbound() {
         return;
       }
       setAiError(null);
+      previewBody.current = '';
+      replaceVoicePreview([]);
       setReplyText(data.draft);
     },
     onError: (err: unknown) => {
@@ -414,14 +434,19 @@ export function WhatsAppInbound() {
   });
 
   const reply = useMutation({
-    mutationFn: async (input: { body: string; voice: boolean }) => {
+    mutationFn: async (input: { body: string; voice?: boolean; voiceOnly?: boolean; locale?: string }) => {
       if (!selectedHandle) throw new Error('no handle');
-      return api.replyWhatsAppInbound(selectedHandle, input.body, input.voice);
+      return api.replyWhatsAppInbound(selectedHandle, input.body, {
+        voice: input.voice,
+        voiceOnly: input.voiceOnly,
+        locale: input.locale,
+      });
     },
     onSuccess: async (_data, input) => {
       setReplyText('');
       setReplyError(null);
-      setVoiceOn(true);
+      previewBody.current = '';
+      replaceVoicePreview([]);
       if (input.voice) setVoicePending(true);
       stickToBottom.current = true;
       await qc.invalidateQueries({ queryKey: ['wa-inbound', selectedHandle, 'messages'] });
@@ -489,10 +514,6 @@ export function WhatsAppInbound() {
   const selectedThread = threads.find((t) => t.waHandle === selectedHandle) ?? null;
   const canReply = Boolean(head?.canReply);
   const voicePlan = head?.consultantVoice;
-  const spokenNow = consultantSpoken(replyText, voicePlan?.linkSentence ?? '');
-  const spokenTooLong = Boolean(voicePlan && spokenLength(spokenNow) > voicePlan.maxChars);
-  const voiceReason = spokenTooLong ? 'too_long' : voicePlan?.reason ?? null;
-  const voiceEligible = Boolean(voicePlan?.enabled && voicePlan.eligible && canReply && !spokenTooLong);
   useEffect(() => {
     if (!selectedHandle || !head || head.canReply !== false) return;
     if (templateForHandle.current === selectedHandle) return;
@@ -526,33 +547,63 @@ export function WhatsAppInbound() {
     setVoicePending(false);
   }, [messages, voicePending]);
 
-  async function previewVoice() {
-    const body = replyText.trim();
-    if (!selectedHandle || !body || !voiceEligible || previewBusy) return;
+  function updateReply(next: string) {
+    setReplyText(next);
+    if (next.trim() !== previewBody.current) {
+      previewBody.current = '';
+      replaceVoicePreview([]);
+    }
+  }
+
+  function clearVoicePreview() {
+    previewBody.current = '';
+    replaceVoicePreview([]);
+  }
+
+  async function makeVoiceNote(prompt: string, locale: WaReplyDockLocale) {
+    if (!selectedHandle || previewBusy || !canReply) return;
     setPreviewBusy(true);
     setReplyError(null);
+    setAiError(null);
+    previewBody.current = '';
+    replaceVoicePreview([]);
     try {
+      let body = replyText.trim();
+      if (!body) {
+        const drafted = AiComposeSchema.parse(
+          await api.composeWhatsAppAi(selectedHandle, {
+            prompt,
+            locale,
+            includeThread: false,
+          }),
+        );
+        if (drafted.refused || !drafted.draft) {
+          setAiError(drafted.reason || 'Claude refused this draft (T04 / reserved activity).');
+          return;
+        }
+        body = drafted.draft.trim();
+        previewBody.current = body;
+        setReplyText(body);
+      }
+      const spoken = consultantSpoken(body, voicePlan?.linkSentence ?? '');
+      if (estimateConsultantSeconds(spoken) >= CONSULTANT_VOICE_NOTE_MAX_SECONDS) {
+        setReplyError(CONSULTANT_VOICE_ADMIN['reason.too_long']);
+        return;
+      }
       const parsed = z.object({ parts: z.array(z.string()) }).parse(
-        await api.previewWhatsAppConsultantVoice(selectedHandle, body),
+        await api.previewWhatsAppConsultantVoice(selectedHandle, body, locale),
       );
-      for (const part of parsed.parts) {
+      const urls = parsed.parts.map((part) => {
         const binary = atob(part);
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-        const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' }));
-        await new Promise<void>((resolve) => {
-          const audio = new Audio(url);
-          const done = () => {
-            URL.revokeObjectURL(url);
-            resolve();
-          };
-          audio.onended = done;
-          audio.onerror = done;
-          void audio.play().catch(done);
-        });
-      }
+        return URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' }));
+      });
+      previewBody.current = body;
+      voiceLocale.current = locale;
+      replaceVoicePreview(urls);
     } catch (err) {
-      setReplyError(err instanceof Error ? err.message : 'Preview failed');
+      setReplyError(apiErrorText(err, 'Voice note failed'));
     } finally {
       setPreviewBusy(false);
     }
@@ -561,7 +612,19 @@ export function WhatsAppInbound() {
   function sendReply(override?: string) {
     const body = (override ?? replyText).trim();
     if (!body || !canReply || reply.isPending) return;
-    reply.mutate({ body, voice: voiceEligible && voiceOn });
+    reply.mutate({ body, voice: false });
+  }
+
+  function sendVoice(mode: 'voice' | 'both') {
+    const body = replyText.trim();
+    if (!body || !canReply || reply.isPending || voicePreviewUrls.length === 0) return;
+    if (body !== previewBody.current) return;
+    reply.mutate({
+      body,
+      voice: true,
+      voiceOnly: mode === 'voice',
+      locale: voiceLocale.current || undefined,
+    });
   }
 
   return (
@@ -934,16 +997,14 @@ export function WhatsAppInbound() {
                 aiBusy={composeAi.isPending || translateAi.isPending}
                 aiError={aiError}
                 voiceEnabled={Boolean(voicePlan?.enabled)}
-                voiceEligible={voiceEligible}
-                voiceReason={voiceReason}
-                voiceOn={voiceOn}
-                spokenChars={spokenLength(spokenNow)}
-                maxChars={voicePlan?.maxChars ?? 1500}
+                voiceLocales={voicePlan?.voiceLocales ?? []}
                 capReached={Boolean(voicePlan && voicePlan.charsThisMonth >= voicePlan.charCap)}
                 previewBusy={previewBusy}
-                onVoiceOn={setVoiceOn}
-                onPreview={() => { void previewVoice(); }}
-                onReplyText={setReplyText}
+                previewUrls={voicePreviewUrls}
+                onMakeVoice={(prompt, locale) => { void makeVoiceNote(prompt, locale); }}
+                onSendVoice={sendVoice}
+                onVoiceLocale={clearVoicePreview}
+                onReplyText={updateReply}
                 onSend={sendReply}
                 onCompose={(prompt, locale) => composeAi.mutate({ prompt, locale })}
                 onTranslateLatest={() => {
@@ -991,8 +1052,9 @@ function VoiceChip({ item }: { item: TimelineItem }) {
   ) {
     return <p className="ecwa__voice-chip">{CONSULTANT_VOICE_ADMIN['chip.failed']}</p>;
   }
-  if (item.voiceStatus === 'sent' && item.modality === 'voice+text') {
-    return <p className="ecwa__voice-chip">{`${voiceClock(item.audioDurationS)} · voice + text`}</p>;
+  if (item.voiceStatus === 'sent' && (item.modality === 'voice' || item.modality === 'voice+text')) {
+    const label = item.modality === 'voice' ? 'voice note' : 'voice + text';
+    return <p className="ecwa__voice-chip">{`${voiceClock(item.audioDurationS)} · ${label}`}</p>;
   }
   return null;
 }

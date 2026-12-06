@@ -99,8 +99,10 @@ export function composeSystemPrompt(locale: WaAiLocale): string {
       ' (' +
       locale +
       '). Native script (not Latin transliteration) unless the operator asked otherwise.',
-    'Tone: warm, clear, short (2–6 sentences). No markdown, no preamble, no quotes around the draft.',
-    'You may point to easycasaita.com, a viewing request, a search preference (city + price band), a call-booking link, or Easy Legenda as a document-reading tool.',
+    'Match the operator prompt: the same facts, the same intent, and the same length.',
+    'A one-line prompt becomes one line in the target language. Do not add a greeting, a website, a viewing, a city, or a price band unless the prompt asks for that.',
+    'Do not answer earlier customer messages. The operator prompt is the whole message.',
+    'No markdown, no preamble, no quotes around the draft.',
     'Forbidden (refuse — do not draft around them):',
     '- collecting or transmitting a purchase offer / expression of interest as an offer (T04 row 10)',
     '- proposta d’acquisto, caparra, deposit handling (T04 row 11)',
@@ -110,7 +112,7 @@ export function composeSystemPrompt(locale: WaAiLocale): string {
     '- DSAR, privacy complaints, or listing-abuse reports — tell staff to escalate',
     'If the operator asks for an offer, proposta, caparra, negotiation advice, sanabilità, or a percentage fee, refuse.',
     'A mortgage, mutuo, or credit question is not a refusal. Do not answer eligibility, do not ask about job, income, or loan amount, and do not name a bank, broker, or Banks4All.',
-    'When the thread is about financing, return refused:false and draft a short polite redirect: EasyCasa does not assess financing. Offer a listing, a viewing, or a search (city and price band). If the operator asked only for a clarification that is not about credit, draft that clarification and do not discuss financing.',
+    'When the operator prompt is about financing, return refused:false and draft one short polite redirect: EasyCasa does not assess financing. Do not add a listing, a viewing, or a price question unless the prompt asked for that. If the operator asked only for a clarification that is not about credit, draft that clarification and do not discuss financing.',
     'Return JSON only: {"refused":false,"draft":"...","reason":null} or {"refused":true,"draft":null,"reason":"short staff-facing English reason"}.',
   ].join('\n');
 }
@@ -127,9 +129,12 @@ export function composeUserPrompt(input: {
   ];
   const thread = input.thread?.trim();
   if (thread) {
-    parts.push('Recent thread (oldest first, for context only — do not invent facts):', thread);
+    parts.push('Recent thread (oldest first, for context only — do not invent facts and do not answer it):', thread);
   }
-  parts.push('Return the JSON object now.');
+  parts.push(
+    'Write only what the operator prompt says, in the target language, at the same length. Do not add a greeting, a question, a link, or a next step unless the prompt includes it.',
+    'Return the JSON object now.',
+  );
   return parts.join('\n\n');
 }
 

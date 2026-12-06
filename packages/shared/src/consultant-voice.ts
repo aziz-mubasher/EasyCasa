@@ -13,6 +13,15 @@ export function spokenLength(value: string): number {
   return [...value].length;
 }
 
+/** Operator voice notes stay under this. Same gate as a short inbound note. */
+export const CONSULTANT_VOICE_NOTE_MAX_SECONDS = 30;
+
+/** Rough speech length. 14 characters is about one second. */
+export function estimateConsultantSeconds(spoken: string): number {
+  const chars = spoken.replace(/\s+/g, ' ').trim().length;
+  return chars / 14;
+}
+
 /** `linkSentence` is `voice.link_in_text` for the lead's locale. Empty leaves the URL out with no extra sentence. */
 export function consultantSpoken(text: string, linkSentence: string): string {
   URL_MARK.lastIndex = 0;
@@ -34,8 +43,9 @@ export function consultantSpoken(text: string, linkSentence: string): string {
 
 /** Admin copy. English only. Keys match the brief. */
 export const CONSULTANT_VOICE_ADMIN = {
-  'toggle.on_hint': 'Customer sent a voice note — this reply goes as voice + text.',
+  'toggle.on_hint': 'Listen before sending. Nothing is sent until you press send.',
   'reason.locale_off': "Voice replies aren't approved for this language yet — text only.",
+  'reason.no_voice_lang': 'No voice for this language yet.',
   'reason.no_voice': 'No voice chosen for this language yet — text only.',
   'reason.window_closed': 'Outside the 24 h window — templates are text only.',
   'reason.too_long': 'Too long for a voice note — text only. Shorten it to use voice.',

@@ -58,6 +58,10 @@ export function decideConsultantVoice(input: {
   charCap: number;
   disclosureDue: boolean;
   manifest: VoiceManifest;
+  /** Operator asked for a voice note. The customer's last message does not have to be voice. */
+  operatorRequested?: boolean;
+  /** When set, speech at or over this many seconds stays text. */
+  maxSeconds?: number;
 }): ConsultantVoiceDecision {
   const locale = input.locale?.trim() || null;
   const linkSentence = locale ? voiceString(locale, 'voice.link_in_text') : '';
@@ -87,7 +91,8 @@ export function decideConsultantVoice(input: {
   if (!input.windowOpen) reason = 'window_closed';
   else if (!locale || !input.approvedLocales.includes(locale)) reason = 'locale_off';
   else if (!voiceId) reason = 'no_voice';
-  else if (input.latestModality !== 'voice') reason = 'last_was_text';
+  else if (!input.operatorRequested && input.latestModality !== 'voice') reason = 'last_was_text';
+  else if (input.maxSeconds != null && estimateSpokenSeconds(spoken) >= input.maxSeconds) reason = 'too_long';
   else if (spokenLength(spoken) > input.maxChars) reason = 'too_long';
   else if (input.charsThisMonth >= input.charCap) reason = 'cap_reached';
 
@@ -163,6 +168,8 @@ export async function renderConsultantVoice(input: {
   /** Used only when the pre-rendered clip is missing. The consultant text is not changed. */
   disclosureText: string | null;
   timeoutMs: number;
+  /** Voice-only sends skip the text bubble. A failed render still sends the text. */
+  includeText?: boolean;
 }, deps: VoiceRenderDeps): Promise<VoiceRenderResult> {
   const order: string[] = [];
   let reused = false;
@@ -267,6 +274,22 @@ export async function renderConsultantVoice(input: {
         order.push(`audio:${mediaId}`);
       }
       if (cancelled) return 'cancelled';
+      if (input.includeText === false) {
+        const bytes = parts.reduce((sum, part) => sum + part.length, 0);
+        return {
+          voiced: true,
+          reason: null,
+          reused,
+          textSent: false,
+          messageId: null,
+          audioParts: parts.length,
+          audioBytes: bytes,
+          audioDurationS: durationS,
+          ttsChars: reused ? spokenChars : charged,
+          freshChars: charged,
+          order,
+        };
+      }
       const text = await sendFinal();
       if (text.skipped) return lost();
       const bytes = parts.reduce((sum, part) => sum + part.length, 0);
