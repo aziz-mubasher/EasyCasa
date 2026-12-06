@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { spokenLength } from '@easycasa/shared';
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 
 import type { ApiConfig } from '../config';
@@ -30,6 +31,9 @@ import {
 } from './call-permission-templates';
 import { WhatsAppLiveInboxService, archiveSendsOnLiveNumber } from './whatsapp-live-inbox.service';
 import { VoiceCallsService } from './voice/voice-calls.service';
+import { ConsultantVoiceService } from './voice/consultant-voice.service';
+import { waAiForbiddenReason, isCreditAdviceDraft } from './whatsapp-ai.prompts';
+import { waConsultantVoiceFallback } from '../observability/metrics';
 import { WaPresenceService } from './wa-presence';
 import { WhatsAppJourneyService } from './whatsapp-journey.service';
 
@@ -128,6 +132,7 @@ export class WhatsAppInboundAdminService {
     @InjectConfig() private readonly config: ApiConfig,
     private readonly live: WhatsAppLiveInboxService,
     @Optional() private readonly voiceCalls?: VoiceCallsService,
+    @Optional() private readonly consultantVoice?: ConsultantVoiceService,
   ) {}
 
   /** Lightweight inbox stats for the EC WhatsApp shell (no PII). */
@@ -368,6 +373,10 @@ export class WhatsAppInboundAdminService {
         source: waThreadOutbound.source,
         actorUserId: waThreadOutbound.actorUserId,
         sentAt: waThreadOutbound.sentAt,
+        modality: waThreadOutbound.modality,
+        voiceStatus: waThreadOutbound.voiceStatus,
+        voiceFallbackReason: waThreadOutbound.voiceFallbackReason,
+        audioDurationS: waThreadOutbound.audioDurationS,
       })
       .from(waThreadOutbound)
       .where(eq(waThreadOutbound.waId, waId))
@@ -431,6 +440,9 @@ export class WhatsAppInboundAdminService {
       source: 'auto_ack' | 'operator' | 'journey' | 'intake' | null;
       actorUserId: string | null;
       deliveryStatus: 'sent' | 'delivered' | 'read' | 'failed' | null;
+      voiceStatus?: 'rendering' | 'sent' | 'text' | null;
+      voiceFallbackReason?: string | null;
+      audioDurationS?: number | null;
     };
 
     const inboundItems: TimelineItem[] = page.map((r) => ({
@@ -469,6 +481,13 @@ export class WhatsAppInboundAdminService {
       forwardedAt: null,
       forwardError: null,
       createdAt: null,
+      modality: r.modality ?? null,
+      voiceStatus:
+        r.voiceStatus === 'rendering' || r.voiceStatus === 'sent' || r.voiceStatus === 'text'
+          ? r.voiceStatus
+          : null,
+      voiceFallbackReason: r.voiceFallbackReason ?? null,
+      audioDurationS: r.audioDurationS ?? null,
       source:
         r.source === 'operator'
           ? ('operator' as const)
@@ -516,6 +535,7 @@ export class WhatsAppInboundAdminService {
       intake,
       auditId,
       messagesRevealed: page.length + outbound.length,
+      consultantVoice: await this.consultantVoicePanel(waId, latestExpiry, now, contact?.language ?? null, intake?.locale ?? null),
       items,
       /** @deprecated keep for older clients — same as items filtered to inbound */
       nextCursor,
@@ -615,13 +635,15 @@ export class WhatsAppInboundAdminService {
     actorUserId: string,
     bodyRaw: string,
     now: Date = new Date(),
-    translation?: { originalBody?: string; machineTranslated?: boolean },
+    translation?: { originalBody?: string; machineTranslated?: boolean; voice?: boolean },
   ) {
     const body = bodyRaw.trim();
     if (!body) throw new BadRequestException('message body required');
     if (body.length > REPLY_MAX_CHARS) {
       throw new BadRequestException(`message body exceeds ${REPLY_MAX_CHARS} characters`);
     }
+    const forbidden = waAiForbiddenReason(body) ?? (isCreditAdviceDraft(body) ? 'T04 — credit advice' : null);
+    if (forbidden) throw new BadRequestException(forbidden);
 
     const waId = await this.resolveHandle(handle);
     const windowRow = await this.db
@@ -644,12 +666,75 @@ export class WhatsAppInboundAdminService {
 
     const livePhoneId = this.config.WHATSAPP_LIVE_PHONE_NUMBER_ID?.trim() ?? '';
     const fromPhoneId = windowRow[0]?.phoneNumberId === livePhoneId ? livePhoneId : this.config.WHATSAPP_PHONE_NUMBER_ID;
+    const intake = await this.latestIntake(waId);
+    const decision = await this.consultantDecision(waId, expires, now, intake?.locale ?? contact?.language ?? null, body);
+    const wantVoice = Boolean(translation?.voice && decision?.eligible && this.consultantVoice);
+
+    if (wantVoice && decision && this.consultantVoice) {
+      const sentAt = new Date();
+      const inserted = await this.db
+        .insert(waThreadOutbound)
+        .values({
+          waId,
+          waHandle: handle,
+          body,
+          originalBody: translation?.originalBody ?? null,
+          machineTranslated: Boolean(translation?.machineTranslated),
+          source: 'operator',
+          actorUserId,
+          sentAt,
+          windowOpen: true,
+          modality: 'voice+text',
+          voiceStatus: 'rendering',
+          spokenTextSha: decision.spokenSha,
+          sentTextSha: decision.sentSha,
+        })
+        .returning({ id: waThreadOutbound.id });
+      const rowId = inserted[0]!.id;
+      void this.consultantVoice.deliver({
+        rowId,
+        waId,
+        phoneE164: toE164(waId),
+        phoneNumberId: fromPhoneId,
+        finalText: body,
+        decision,
+      }).catch((err: unknown) => {
+        this.log.warn(`consultant voice failed: ${err instanceof Error ? err.message : 'unknown'}`);
+      });
+      await this.markConsultantReplied(waId, sentAt);
+      await this.audit.record({
+        actorUserId,
+        action: 'whatsapp_inbound_reply',
+        resourceType: 'wa_inbound_thread',
+        resourceId: waId,
+        reason: `operator reply ${rowId} window=open voice`,
+      });
+      return {
+        id: rowId,
+        providerMessageId: null,
+        sentAt: sentAt.toISOString(),
+        windowExpiresAt: expires.toISOString(),
+        windowState: windowStateAt(expires, now),
+        windowRemainingMs: remainingMs(expires, now),
+        voiceStatus: 'rendering' as const,
+      };
+    }
+
+    if (decision?.enabled && decision.reason) {
+      waConsultantVoiceFallback.inc({ reason: decision.reason });
+    } else if (decision?.enabled && decision.eligible && translation?.voice === false) {
+      waConsultantVoiceFallback.inc({ reason: 'consultant_off' });
+    }
+
     const send = await this.cloud.sendTextFrom(fromPhoneId, toE164(waId), body);
     if (!send.ok) {
       throw new BadRequestException(`whatsapp send failed (${send.reason})`);
     }
 
     const sentAt = new Date();
+    const textReason = decision?.enabled
+      ? (decision.eligible && translation?.voice === false ? 'consultant_off' : decision.reason)
+      : null;
     const inserted = await this.db
       .insert(waThreadOutbound)
       .values({
@@ -663,19 +748,15 @@ export class WhatsAppInboundAdminService {
         actorUserId,
         sentAt,
         windowOpen: true,
+        modality: 'text',
+        voiceStatus: decision?.enabled ? 'text' : null,
+        voiceFallbackReason: textReason,
+        spokenTextSha: decision?.spokenSha ?? null,
+        sentTextSha: decision?.sentSha ?? null,
       })
       .returning({ id: waThreadOutbound.id });
 
-    if (this.config.WA_CONSULTANT_REPLY_ENABLED) {
-      await this.db
-        .update(waContacts)
-        .set({ consultantRepliedAt: sentAt, updatedAt: sentAt })
-        .where(eq(waContacts.waId, waId));
-      await this.db
-        .update(waIntakeLeads)
-        .set({ status: 'contacted', contactedAt: sentAt, updatedAt: sentAt })
-        .where(and(eq(waIntakeLeads.waId, waId), sql`${waIntakeLeads.status} in ('new', 'assigned')`));
-    }
+    await this.markConsultantReplied(waId, sentAt);
 
     await this.audit.record({
       actorUserId,
@@ -692,7 +773,98 @@ export class WhatsAppInboundAdminService {
       windowExpiresAt: expires.toISOString(),
       windowState: windowStateAt(expires, now),
       windowRemainingMs: remainingMs(expires, now),
+      voiceStatus: 'text' as const,
     };
+  }
+
+  /** In-memory preview. Not uploaded and not sent. */
+  async previewConsultantVoice(handle: string, bodyRaw: string, now: Date = new Date()) {
+    const body = bodyRaw.trim();
+    if (!body) throw new BadRequestException('message body required');
+    const forbidden = waAiForbiddenReason(body) ?? (isCreditAdviceDraft(body) ? 'T04 — credit advice' : null);
+    if (forbidden) throw new BadRequestException(forbidden);
+    if (!this.consultantVoice) throw new BadRequestException('voice_unavailable');
+    const waId = await this.resolveHandle(handle);
+    const windowRow = await this.db
+      .select({ windowExpiresAt: waInboundMessages.windowExpiresAt })
+      .from(waInboundMessages)
+      .where(eq(waInboundMessages.waId, waId))
+      .orderBy(desc(waInboundMessages.windowExpiresAt))
+      .limit(1);
+    const expires = windowRow[0]?.windowExpiresAt;
+    if (!expires || windowStateAt(expires, now) === 'closed') {
+      throw new BadRequestException('window_closed');
+    }
+    const contact = await this.journey.getByWaId(waId);
+    const intake = await this.latestIntake(waId);
+    const decision = await this.consultantDecision(waId, expires, now, intake?.locale ?? contact?.language ?? null, body);
+    if (!decision?.eligible) throw new BadRequestException(decision?.reason ?? 'voice_unavailable');
+    const parts = await this.consultantVoice.preview(decision);
+    return { parts: parts.map((part) => part.toString('base64')) };
+  }
+
+  private async markConsultantReplied(waId: string, sentAt: Date): Promise<void> {
+    if (!this.config.WA_CONSULTANT_REPLY_ENABLED) return;
+    await this.db
+      .update(waContacts)
+      .set({ consultantRepliedAt: sentAt, updatedAt: sentAt })
+      .where(eq(waContacts.waId, waId));
+    await this.db
+      .update(waIntakeLeads)
+      .set({ status: 'contacted', contactedAt: sentAt, updatedAt: sentAt })
+      .where(and(eq(waIntakeLeads.waId, waId), sql`${waIntakeLeads.status} in ('new', 'assigned')`));
+  }
+
+  private async consultantDecision(
+    waId: string,
+    expires: Date,
+    now: Date,
+    locale: string | null,
+    text: string,
+  ) {
+    if (!this.consultantVoice) return null;
+    const ctx = await this.consultantVoice.context(waId, expires, now);
+    ctx.locale = locale;
+    return this.consultantVoice.decide(text, ctx, windowStateAt(expires, now) !== 'closed');
+  }
+
+  private async consultantVoicePanel(
+    waId: string,
+    expires: Date,
+    now: Date,
+    contactLanguage: string | null,
+    leadLocale: string | null,
+  ) {
+    const locale = leadLocale ?? contactLanguage;
+    const empty = {
+      enabled: false,
+      eligible: false,
+      reason: null as string | null,
+      maxChars: 1500,
+      charsThisMonth: 0,
+      charCap: 300_000,
+      linkSentence: '',
+      locale,
+    };
+    if (!this.consultantVoice) return empty;
+    try {
+      const decision = await this.consultantDecision(waId, expires, now, locale, '');
+      if (!decision) return empty;
+      return {
+        enabled: decision.enabled,
+        eligible: decision.eligible,
+        reason: decision.reason,
+        maxChars: decision.maxChars,
+        charsThisMonth: decision.charsThisMonth,
+        charCap: decision.charCap,
+        linkSentence: decision.linkSentence,
+        locale: decision.locale,
+        spokenChars: spokenLength(decision.spoken),
+      };
+    } catch (err) {
+      this.log.warn(`consultant voice panel skipped: ${err instanceof Error ? err.message : 'unknown'}`);
+      return empty;
+    }
   }
 
   /**

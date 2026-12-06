@@ -8,6 +8,7 @@ export * from './call-booking';
 export * from './voice-callbacks';
 export * from './whatsapp-operator-templates';
 export * from './wa-call-ai-canned';
+export * from './consultant-voice';
 export * from './taxonomy';
 export * from './italian-geography';
 export * from './italy-geo';

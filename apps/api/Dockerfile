@@ -9,7 +9,8 @@ RUN pnpm --filter @easycasa/shared build
 RUN pnpm --filter @easycasa/api build
 
 FROM node:20-alpine AS run
-RUN corepack enable
+RUN apk add --no-cache ffmpeg \
+  && corepack enable
 WORKDIR /repo
 ARG GIT_SHA=unknown
 ARG BUILD_TIME=unknown

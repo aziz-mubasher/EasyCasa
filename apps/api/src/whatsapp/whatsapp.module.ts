@@ -27,6 +27,7 @@ import { VoiceNotesService } from './voice/voice-notes.service';
 import { VoiceCallsService } from './voice/voice-calls.service';
 import { VoiceCallsWebhookController } from './voice/voice-calls.webhook.controller';
 import { VoiceRecordingStore } from './voice/recording-store';
+import { ConsultantVoiceService } from './voice/consultant-voice.service';
 
 /** K EC 7.1 + EC-16 + EC-17 inbound + EC-19 viewer + K EC 7.4 channel / Hub + K EC 7.3 Claude assist. */
 @Global()
@@ -59,6 +60,7 @@ import { VoiceRecordingStore } from './voice/recording-store';
     VoiceNotesService,
     VoiceCallsService,
     VoiceRecordingStore,
+    ConsultantVoiceService,
   ],
   exports: [WhatsAppService, WhatsAppMessagesStore, VoiceCallsService, VoiceRecordingStore],
 })

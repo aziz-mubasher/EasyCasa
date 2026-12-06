@@ -1,4 +1,5 @@
 import React from 'react';
+import { CONSULTANT_VOICE_ADMIN } from '@easycasa/shared';
 import {
   WA_OPERATOR_TEMPLATES,
   WA_REPLY_DOCK_LABEL,
@@ -32,6 +33,16 @@ export function WhatsAppOperatorDock({
   aiEnabled,
   aiBusy,
   aiError,
+  voiceEnabled,
+  voiceEligible,
+  voiceReason,
+  voiceOn,
+  spokenChars,
+  maxChars,
+  capReached,
+  previewBusy,
+  onVoiceOn,
+  onPreview,
   onReplyText,
   onSend,
   onCompose,
@@ -48,6 +59,16 @@ export function WhatsAppOperatorDock({
   aiEnabled: boolean;
   aiBusy: boolean;
   aiError: string | null;
+  voiceEnabled: boolean;
+  voiceEligible: boolean;
+  voiceReason: string | null;
+  voiceOn: boolean;
+  spokenChars: number;
+  maxChars: number;
+  capReached: boolean;
+  previewBusy: boolean;
+  onVoiceOn: (next: boolean) => void;
+  onPreview: () => void;
   onReplyText: (next: string) => void;
   onSend: (body?: string) => void;
   onCompose: (prompt: string, locale: WaAiLocale) => void;
@@ -202,6 +223,7 @@ export function WhatsAppOperatorDock({
         <p className="muted ecwa__composer-note">
           No price opinion, no lot analysis, nothing about credit or Banks4All.
         </p>
+        {capReached ? <p className="ecwa__voice-banner">{CONSULTANT_VOICE_ADMIN['reason.cap_reached']}</p> : null}
         <label className="ec-sr-only" htmlFor="ecwa-reply">
           Reply
         </label>
@@ -223,18 +245,56 @@ export function WhatsAppOperatorDock({
               }
             }}
           />
-          <button
-            type="submit"
-            className="btn ecwa__send"
-            disabled={!canReply || sending || !replyText.trim()}
-          >
-            {sending ? '…' : 'Send'}
-          </button>
+          <div className="ecwa__send-stack">
+            {voiceEnabled ? (
+              <label className="ecwa__voice-toggle">
+                <input
+                  type="checkbox"
+                  checked={voiceEligible && voiceOn}
+                  disabled={!voiceEligible || sending}
+                  onChange={(e) => onVoiceOn(e.target.checked)}
+                />
+                <span>🎤 Voice + text</span>
+              </label>
+            ) : null}
+            {voiceEnabled ? (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={!voiceEligible || sending || previewBusy || !replyText.trim()}
+                onClick={onPreview}
+              >
+                {previewBusy ? '…' : '▶ Preview'}
+              </button>
+            ) : null}
+            <button
+              type="submit"
+              className="btn ecwa__send"
+              disabled={!canReply || sending || !replyText.trim()}
+            >
+              {sending ? '…' : 'Send'}
+            </button>
+          </div>
         </div>
+        {voiceEnabled && voiceEligible && voiceOn ? (
+          <p className="muted ecwa__voice-count">{`${spokenChars} / ${maxChars}`}</p>
+        ) : null}
+        {voiceEnabled && voiceEligible && voiceOn ? (
+          <p className="muted">{CONSULTANT_VOICE_ADMIN['toggle.on_hint']}</p>
+        ) : null}
+        {voiceEnabled && !voiceEligible && voiceReasonText(voiceReason) ? (
+          <p className="muted">{voiceReasonText(voiceReason)}</p>
+        ) : null}
         {replyError ? <p className="error ecwa__composer-error">{replyError}</p> : null}
       </form>
     </div>
   );
+}
+
+function voiceReasonText(reason: string | null): string | null {
+  if (!reason) return null;
+  const key = `reason.${reason}` as keyof typeof CONSULTANT_VOICE_ADMIN;
+  return key in CONSULTANT_VOICE_ADMIN ? CONSULTANT_VOICE_ADMIN[key] : null;
 }
 
 function TemplateChip({

@@ -43,6 +43,19 @@
       "bn": "আপনি ভয়েস বার্তাতেও উত্তর দিতে পারেন: শুধু পছন্দের নম্বর বা নামটি বলুন।",
       "ar": "يمكنك أيضًا الرد برسالة صوتية: فقط قل رقم الخيار أو اسمه."
     },
+    "voice.consultant_disclosure": {
+      "voiceable": true,
+      "review": "draft",
+      "usage": "Pre-rendered. First consultant voice note of a 24h window. No customer data.",
+      "it": "Questo è un messaggio del Suo consulente, letto da una voce sintetica. Lo trova anche scritto qui sotto.",
+      "en": "This is a message from your consultant, read by a synthetic voice. You'll also find it in writing below.",
+      "es": "Este es un mensaje de su asesor, leído por una voz sintética. También lo encontrará por escrito abajo.",
+      "hi": "यह आपके सलाहकार का संदेश है, जिसे एक कृत्रिम आवाज़ पढ़ रही है। यह नीचे लिखा हुआ भी है।",
+      "ur": "یہ آپ کے کنسلٹنٹ کا پیغام ہے، جسے ایک مصنوعی آواز پڑھ رہی ہے۔ یہ نیچے لکھا ہوا بھی موجود ہے۔",
+      "pa": "ایہہ تہاڈے کنسلٹنٹ دا سنیہا اے، جنہوں اک مصنوعی آواز پڑھ رہی اے۔ ایہہ تھلے لکھیا ہویا وی اے۔",
+      "bn": "এটি আপনার পরামর্শদাতার বার্তা, একটি কৃত্রিম কণ্ঠে পড়া হচ্ছে। এটি নিচে লেখা আকারেও আছে।",
+      "ar": "هذه رسالة من مستشارك، يقرؤها صوت اصطناعي. ستجدها مكتوبة أيضًا أدناه."
+    },
     "voice.lang_text_only": {
       "voiceable": false,
       "review": "draft",

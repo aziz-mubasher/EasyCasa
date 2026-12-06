@@ -114,6 +114,41 @@ export const waVoiceRecordingsDeleted = new Counter({
   registers: [registry],
 });
 
+/** EC-WA-VOICE-2. Counts only. No reply text and no audio. */
+export const waConsultantVoiceSent = new Counter({
+  name: 'wa_consultant_voice_sent_total',
+  help: 'Consultant replies that went out as a voice note plus text',
+  labelNames: ['locale'] as const,
+  registers: [registry],
+});
+export const waConsultantVoiceFallback = new Counter({
+  name: 'wa_consultant_voice_fallback_total',
+  help: 'Consultant replies that stayed text',
+  labelNames: ['reason'] as const,
+  registers: [registry],
+});
+export const waConsultantVoiceRenderSeconds = new Histogram({
+  name: 'wa_consultant_voice_render_seconds',
+  help: 'Consultant voice render time, including the text send',
+  buckets: [0.5, 1, 2, 5, 10, 20],
+  registers: [registry],
+});
+export const waConsultantTtsChars = new Counter({
+  name: 'wa_consultant_tts_chars_total',
+  help: 'Spoken characters sent to TTS. The monthly cap is the database sum.',
+  registers: [registry],
+});
+export const waConsultantVoicePreview = new Counter({
+  name: 'wa_consultant_voice_preview_total',
+  help: 'Consultant voice previews rendered',
+  registers: [registry],
+});
+export const waConsultantVoicePreviewReused = new Counter({
+  name: 'wa_consultant_voice_preview_reused_total',
+  help: 'Sends that reused a preview still in memory',
+  registers: [registry],
+});
+
 /** EC-19b — distinct inbound wa_id with no users.phone_e164 match (count only). */
 export const whatsappInboundUnmatchedSenders = new Gauge({
   name: 'whatsapp_inbound_unmatched_senders',

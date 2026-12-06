@@ -78,7 +78,13 @@ Whenever you add a variable in code, add it here and to `.env.example`.
 | WA_VOICE_CLIP_BASE_URL | api | Public HTTPS base for non-personal clip files. Meta fetches the link. |
 | CALL_RECORDING_RETENTION_DAYS | api | No default. Unset or invalid means call recordings are not copied. Set with counsel. |
 | EC_CALL_AGENT_IDS | api | Comma-separated ElevenLabs agent ids whose post-call webhooks may be stored. Default `agent_4101m7mysnsyfv7v1bwh9gjp0r7b`. Any other agent is counted and discarded. |
-| ELEVENLABS_TTS_API_KEY | operator | Render tool only (`tools/wa-voice/render.ts`). Never set on the API. |
+| WA_CONSULTANT_VOICE_ENABLED | api | Speak a consultant reply when the customer's latest message is a voice note. Default `false`. |
+| ELEVENLABS_TTS_API_KEY | api | Text-to-speech scoped key for consultant replies and the offline render tool. Not the Scribe key. Empty disables runtime speech. `enable_logging=false` is sent and is not a zero-retention guarantee. The audio is not stored. |
+| ELEVENLABS_TTS_MODEL_RUNTIME | api | Default `eleven_v3`, the same model as the pre-rendered clips. AZM changes it after a latency check. |
+| WA_CONSULTANT_VOICE_MAX_CHARS | api | Spoken characters. Default 1500. Over this, the reply is text only. |
+| WA_CONSULTANT_TTS_MONTHLY_CHAR_CAP | api | Default 300000. At the cap, replies are text only. |
+| ELEVENLABS_PRONUNCIATION_DICTIONARY_ID | api | Optional. Empty sends consultant speech without the pronunciation dictionary. |
+| ELEVENLABS_PRONUNCIATION_DICTIONARY_VERSION_ID | api | Optional version id paired with the dictionary. |
 | WHATSAPP_LIVE_PHONE_NUMBER_ID | api | Easy Casa Italia WhatsApp phone number id. Default `1448737268325965`. Not a secret. |
 | WHATSAPP_LIVE_AGENT_ID | api | ElevenLabs front-desk agent for that number. Default `agent_4101m7mysnsyfv7v1bwh9gjp0r7b`. |
 | EC_CONSULT_LINE_ENABLED | api | **6605 text auto-reply.** Default `false`. Must stay off until Meta grant + cut-over. |

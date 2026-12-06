@@ -99,6 +99,11 @@ class ReplyBody {
   @IsOptional()
   @IsBoolean()
   machineTranslated?: boolean;
+
+  /** When true and the lead is eligible, Send also speaks the final text. */
+  @IsOptional()
+  @IsBoolean()
+  voice?: boolean;
 }
 
 class BlockBody {
@@ -162,7 +167,17 @@ export class WhatsAppInboundAdminController {
     return this.inboundAdmin.replyToHandle(handle, actor.id, body.body, new Date(), {
       originalBody: body.originalBody,
       machineTranslated: body.machineTranslated,
+      voice: body.voice,
     });
+  }
+
+  @Post(':handle/voice-preview')
+  @RequiresCapability('whatsapp:inbound:reply')
+  async voicePreview(
+    @Param('handle') handle: string,
+    @Body() body: ReplyBody,
+  ) {
+    return this.inboundAdmin.previewConsultantVoice(handle, body.body, new Date());
   }
 
   @Post(':handle/follow-up')
