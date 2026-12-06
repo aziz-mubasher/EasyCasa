@@ -137,6 +137,63 @@ export class WhatsAppCloudClient {
     });
   }
 
+  /**
+   * Upload one OGG voice note. Graph v21.0 `POST /{phone-number-id}/media`.
+   * The buffer is not stored. Media ids are not cached.
+   * https://developers.facebook.com/docs/whatsapp/cloud-api/reference/media#upload-media
+   */
+  async uploadVoiceMedia(
+    phoneNumberId: string,
+    ogg: Buffer,
+  ): Promise<{ ok: true; mediaId: string } | { ok: false; reason: string }> {
+    const from = phoneNumberId.trim();
+    if (this.config.DEMO_MODE || !this.config.WHATSAPP_TOKEN.trim() || !from || ogg.length === 0) {
+      return { ok: false, reason: 'not_configured' };
+    }
+    const form = new FormData();
+    form.set('messaging_product', 'whatsapp');
+    form.set('type', 'audio/ogg');
+    form.set('file', new Blob([new Uint8Array(ogg)], { type: 'audio/ogg' }), 'reply.ogg');
+    const url = `https://graph.facebook.com/${this.config.WHATSAPP_GRAPH_VERSION}/${from}/media`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.config.WHATSAPP_TOKEN}` },
+        body: form,
+      });
+      const json = (await res.json().catch(() => null)) as { id?: string } | null;
+      if (!res.ok || !json?.id) return { ok: false, reason: 'upload_failed' };
+      return { ok: true, mediaId: json.id };
+    } catch {
+      return { ok: false, reason: 'upload_failed' };
+    }
+  }
+
+  /** Send an uploaded voice note by media id. `voice: true` is the inline play icon. */
+  async sendVoiceNoteById(phoneNumberId: string, phoneE164: string, mediaId: string): Promise<WhatsAppSendResult> {
+    const from = phoneNumberId.trim();
+    if (!from || !mediaId.trim()) return { ok: false, reason: 'not_configured' };
+    const url = `https://graph.facebook.com/${this.config.WHATSAPP_GRAPH_VERSION}/${from}/messages`;
+    return this.postMessages(url, {
+      messaging_product: 'whatsapp',
+      to: phoneE164.replace(/^\+/, ''),
+      type: 'audio',
+      audio: { id: mediaId, voice: true },
+    });
+  }
+
+  async sendVoiceNoteFrom(phoneNumberId: string, phoneE164: string, link: string): Promise<WhatsAppSendResult> {
+    const from = phoneNumberId.trim();
+    if (!from || !link.trim()) return { ok: false, reason: 'not_configured' };
+    const url = `https://graph.facebook.com/${this.config.WHATSAPP_GRAPH_VERSION}/${from}/messages`;
+    return this.postMessages(url, {
+      messaging_product: 'whatsapp',
+      to: phoneE164.replace(/^\+/, ''),
+      type: 'audio',
+      audio: { link, voice: true },
+    });
+  }
+
   /** Free-form text inside an open customer-service window (EC-17). No template. */
   async sendText(phoneE164: string, text: string): Promise<WhatsAppSendResult> {
     return this.sendTextFrom(this.config.WHATSAPP_PHONE_NUMBER_ID, phoneE164, text);

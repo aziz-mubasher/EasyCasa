@@ -555,9 +555,16 @@ export class EasyCasaAdminApi {
       z.unknown(),
     );
   }
-  replyWhatsAppInbound(handle: string, body: string): Promise<unknown> {
+  replyWhatsAppInbound(handle: string, body: string, voice?: boolean): Promise<unknown> {
     return this.request(
       `/admin/whatsapp/inbound/${encodeURIComponent(handle)}/reply`,
+      z.unknown(),
+      { method: 'POST', body: JSON.stringify({ body, voice }) },
+    );
+  }
+  previewWhatsAppConsultantVoice(handle: string, body: string): Promise<unknown> {
+    return this.request(
+      `/admin/whatsapp/inbound/${encodeURIComponent(handle)}/voice-preview`,
       z.unknown(),
       { method: 'POST', body: JSON.stringify({ body }) },
     );

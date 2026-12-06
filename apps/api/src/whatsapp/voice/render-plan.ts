@@ -29,7 +29,7 @@ export type PlannedClip = {
   length: 'ok' | 'warn';
 };
 
-const PACK_KEYS = ['voice.not_understood', 'voice.link_in_text', 'voice.say_number'] as const;
+const PACK_KEYS = ['voice.not_understood', 'voice.link_in_text', 'voice.say_number', 'voice.consultant_disclosure'] as const;
 
 /**
  * Every clip the operator renders. Hindi is skipped until EC_VOICE_ID_HI is set.

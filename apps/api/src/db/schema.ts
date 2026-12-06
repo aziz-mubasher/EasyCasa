@@ -685,6 +685,25 @@ export const waThreadOutbound = pgTable(
     actorUserId: uuid('actor_user_id'),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** EC-WA-VOICE-2. `text` or `voice+text`. The audio is not stored. */
+    modality: text('modality'),
+    /** rendering while TTS runs, sent when the voice note went out, text when writing only. */
+    voiceStatus: text('voice_status'),
+    ttsChars: integer('tts_chars'),
+    ttsVoiceId: text('tts_voice_id'),
+    ttsModel: text('tts_model'),
+    audioParts: integer('audio_parts'),
+    audioDurationS: integer('audio_duration_s'),
+    audioBytes: integer('audio_bytes'),
+    voiceFallbackReason: text('voice_fallback_reason'),
+    spokenTextSha: text('spoken_text_sha'),
+    sentTextSha: text('sent_text_sha'),
+    /** Set when the in-process render starts. The sweep uses this, not sent_at. */
+    renderStartedAt: timestamp('render_started_at', { withTimezone: true }),
+    /** Part labels already handed to Meta. The audio itself is not stored. */
+    partsSent: jsonb('parts_sent').$type<string[]>().notNull().default([]),
+    /** clip, text, or none. Text is the interim form until the disclosure clip is in the manifest. */
+    disclosureMode: text('disclosure_mode'),
   },
   (t) => ({
     providerMessageIdKey: uniqueIndex('wa_thread_outbound_provider_message_id_key').on(

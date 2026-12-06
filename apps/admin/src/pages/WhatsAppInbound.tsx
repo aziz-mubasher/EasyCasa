@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { CONSULTANT_VOICE_ADMIN, consultantSpoken, spokenLength } from '@easycasa/shared';
+
 import { useApi } from '../api';
 import { Badge } from '../components/ui';
 import {
@@ -83,6 +85,9 @@ const TimelineItemSchema = z.object({
   source: z.enum(['auto_ack', 'operator', 'journey', 'intake']).nullable(),
   actorUserId: z.string().nullable(),
   deliveryStatus: z.enum(['sent', 'delivered', 'read', 'failed']).nullable().optional(),
+  voiceStatus: z.enum(['rendering', 'sent', 'text']).nullable().optional(),
+  voiceFallbackReason: z.string().nullable().optional(),
+  audioDurationS: z.number().nullable().optional(),
 });
 
 const DetailSchema = z.object({
@@ -124,6 +129,16 @@ const DetailSchema = z.object({
     .optional(),
   items: z.array(TimelineItemSchema),
   nextCursor: z.string().nullable(),
+  consultantVoice: z.object({
+    enabled: z.boolean(),
+    eligible: z.boolean(),
+    reason: z.string().nullable(),
+    maxChars: z.number(),
+    charsThisMonth: z.number(),
+    charCap: z.number(),
+    linkSentence: z.string(),
+    locale: z.string().nullable(),
+  }).optional(),
 });
 
 type Thread = z.infer<typeof ThreadSchema>;
@@ -223,6 +238,9 @@ export function WhatsAppInbound() {
   const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState('');
   const [composeTab, setComposeTab] = useState<'reply' | 'template' | 'notes'>('reply');
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [voicePending, setVoicePending] = useState(false);
+  const [previewBusy, setPreviewBusy] = useState(false);
   const threadScrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const templateForHandle = useRef<string | null>(null);
@@ -242,6 +260,8 @@ export function WhatsAppInbound() {
     setTranslations({});
     setNoteText('');
     setComposeTab('reply');
+    setVoiceOn(true);
+    setVoicePending(false);
     stickToBottom.current = true;
   }, [selectedHandle]);
 
@@ -277,7 +297,7 @@ export function WhatsAppInbound() {
       );
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: 8_000,
+    refetchInterval: voicePending ? 2_000 : 8_000,
   });
 
   const canned = useQuery({
@@ -394,13 +414,15 @@ export function WhatsAppInbound() {
   });
 
   const reply = useMutation({
-    mutationFn: async (body: string) => {
+    mutationFn: async (input: { body: string; voice: boolean }) => {
       if (!selectedHandle) throw new Error('no handle');
-      return api.replyWhatsAppInbound(selectedHandle, body);
+      return api.replyWhatsAppInbound(selectedHandle, input.body, input.voice);
     },
-    onSuccess: async () => {
+    onSuccess: async (_data, input) => {
       setReplyText('');
       setReplyError(null);
+      setVoiceOn(true);
+      if (input.voice) setVoicePending(true);
       stickToBottom.current = true;
       await qc.invalidateQueries({ queryKey: ['wa-inbound', selectedHandle, 'messages'] });
       await qc.invalidateQueries({ queryKey: ['wa-inbound'] });
@@ -466,6 +488,11 @@ export function WhatsAppInbound() {
   const empty = !list.isLoading && !list.isError && threads.length === 0;
   const selectedThread = threads.find((t) => t.waHandle === selectedHandle) ?? null;
   const canReply = Boolean(head?.canReply);
+  const voicePlan = head?.consultantVoice;
+  const spokenNow = consultantSpoken(replyText, voicePlan?.linkSentence ?? '');
+  const spokenTooLong = Boolean(voicePlan && spokenLength(spokenNow) > voicePlan.maxChars);
+  const voiceReason = spokenTooLong ? 'too_long' : voicePlan?.reason ?? null;
+  const voiceEligible = Boolean(voicePlan?.enabled && voicePlan.eligible && canReply && !spokenTooLong);
   useEffect(() => {
     if (!selectedHandle || !head || head.canReply !== false) return;
     if (templateForHandle.current === selectedHandle) return;
@@ -493,10 +520,48 @@ export function WhatsAppInbound() {
     el.scrollTop = el.scrollHeight;
   }, [messages, selectedHandle]);
 
+  useEffect(() => {
+    if (!voicePending) return;
+    if (messages.some((item) => item.voiceStatus === 'rendering')) return;
+    setVoicePending(false);
+  }, [messages, voicePending]);
+
+  async function previewVoice() {
+    const body = replyText.trim();
+    if (!selectedHandle || !body || !voiceEligible || previewBusy) return;
+    setPreviewBusy(true);
+    setReplyError(null);
+    try {
+      const parsed = z.object({ parts: z.array(z.string()) }).parse(
+        await api.previewWhatsAppConsultantVoice(selectedHandle, body),
+      );
+      for (const part of parsed.parts) {
+        const binary = atob(part);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' }));
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(url);
+          const done = () => {
+            URL.revokeObjectURL(url);
+            resolve();
+          };
+          audio.onended = done;
+          audio.onerror = done;
+          void audio.play().catch(done);
+        });
+      }
+    } catch (err) {
+      setReplyError(err instanceof Error ? err.message : 'Preview failed');
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
+
   function sendReply(override?: string) {
     const body = (override ?? replyText).trim();
     if (!body || !canReply || reply.isPending) return;
-    reply.mutate(body);
+    reply.mutate({ body, voice: voiceEligible && voiceOn });
   }
 
   return (
@@ -713,6 +778,7 @@ export function WhatsAppInbound() {
                         m.direction === 'outbound' ? ' ecwa__bubble--out' : ' ecwa__bubble--in'
                       }`}
                     >
+                      {m.direction === 'outbound' ? <VoiceChip item={m} /> : null}
                       <div className="wa-message__body">
                         {m.body ?? <span className="muted">({m.messageType})</span>}
                       </div>
@@ -867,6 +933,16 @@ export function WhatsAppInbound() {
                 aiEnabled={Boolean(aiStatus.data?.configured)}
                 aiBusy={composeAi.isPending || translateAi.isPending}
                 aiError={aiError}
+                voiceEnabled={Boolean(voicePlan?.enabled)}
+                voiceEligible={voiceEligible}
+                voiceReason={voiceReason}
+                voiceOn={voiceOn}
+                spokenChars={spokenLength(spokenNow)}
+                maxChars={voicePlan?.maxChars ?? 1500}
+                capReached={Boolean(voicePlan && voicePlan.charsThisMonth >= voicePlan.charCap)}
+                previewBusy={previewBusy}
+                onVoiceOn={setVoiceOn}
+                onPreview={() => { void previewVoice(); }}
                 onReplyText={setReplyText}
                 onSend={sendReply}
                 onCompose={(prompt, locale) => composeAi.mutate({ prompt, locale })}
@@ -893,4 +969,30 @@ export function WhatsAppInbound() {
       </div>
     </section>
   );
+}
+
+function voiceClock(durationS: number | null | undefined): string {
+  if (durationS == null || durationS < 0) return '🎤';
+  const total = Math.round(durationS);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `🎤 ${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function VoiceChip({ item }: { item: TimelineItem }) {
+  if (item.voiceStatus === 'rendering') {
+    return <p className="ecwa__voice-chip">{CONSULTANT_VOICE_ADMIN['chip.rendering']}</p>;
+  }
+  if (
+    item.voiceFallbackReason === 'tts_failed'
+    || item.voiceFallbackReason === 'upload_failed'
+    || item.voiceFallbackReason === 'transcode_failed'
+    || item.voiceFallbackReason === 'render_lost'
+  ) {
+    return <p className="ecwa__voice-chip">{CONSULTANT_VOICE_ADMIN['chip.failed']}</p>;
+  }
+  if (item.voiceStatus === 'sent' && item.modality === 'voice+text') {
+    return <p className="ecwa__voice-chip">{`${voiceClock(item.audioDurationS)} · voice + text`}</p>;
+  }
+  return null;
 }

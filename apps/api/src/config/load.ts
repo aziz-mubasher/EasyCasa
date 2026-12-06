@@ -123,6 +123,25 @@ const Schema = z
       .string()
       .default('agent_4101m7mysnsyfv7v1bwh9gjp0r7b')
       .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean)),
+    /**
+     * EC-WA-VOICE-2. Consultant reply box. Default off.
+     * Runtime TTS of the final text. The English description is never sent.
+     */
+    WA_CONSULTANT_VOICE_ENABLED: bool(false),
+    /** Text-to-speech permission only. Not the Scribe key and not the playback key. */
+    ELEVENLABS_TTS_API_KEY: z.string().default(''),
+    /**
+     * Runtime model. Default matches the pre-rendered clips (`eleven_v3`).
+     * AZM changes this after a latency check. Not measured in this environment.
+     */
+    ELEVENLABS_TTS_MODEL_RUNTIME: z.string().default('eleven_v3'),
+    /** Spoken characters. About three clips. Over this, the reply is text only. */
+    WA_CONSULTANT_VOICE_MAX_CHARS: z.coerce.number().int().positive().default(1500),
+    /** Spoken characters this calendar month. At the cap, replies are text only. */
+    WA_CONSULTANT_TTS_MONTHLY_CHAR_CAP: z.coerce.number().int().positive().default(300_000),
+    /** Optional. The render tool creates `ec-wa-voice`. Empty sends TTS without a dictionary. */
+    ELEVENLABS_PRONUNCIATION_DICTIONARY_ID: z.string().default(''),
+    ELEVENLABS_PRONUNCIATION_DICTIONARY_VERSION_ID: z.string().default(''),
     /** Desk grant HMAC. Empty rejects every desk call. Not the webhook secret. */
     DESK_TO_EASYCASA_SECRET: z.string().default(''),
     /** xi-api-key. Superadmin playback, and the live WhatsApp inbox. The bytes are not stored. */
