@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
 
-const DEFAULT_MODEL = 'claude-sonnet-4-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const ANTHROPIC_VERSION = '2023-06-01';
 const TIMEOUT_MS = 30_000;
 

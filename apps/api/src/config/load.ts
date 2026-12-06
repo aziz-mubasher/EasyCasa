@@ -196,7 +196,7 @@ const Schema = z
      * Empty key → feature off (503). Never auto-sends. Not a Nest boot secret.
      */
     ANTHROPIC_API_KEY: z.string().default(''),
-    ANTHROPIC_MODEL: z.string().default('claude-sonnet-4-5'),
+    ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-5'),
     ANTHROPIC_BASE_URL: z.string().default('https://api.anthropic.com'),
 
     // Billing (Stripe — hosted checkout, no card data on our servers)

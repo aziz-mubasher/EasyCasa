@@ -101,7 +101,7 @@ Whenever you add a variable in code, add it here and to `.env.example`.
 | WHATSAPP_CALLBACK_ACK_TEMPLATE / WHATSAPP_CALLBACK_CONFIRM_TEMPLATE / WHATSAPP_CALLBACK_OWNER_TEMPLATE | api | Utility template names. Empty → caller gets one session-text attempt (Meta’s 24h window opens on an inbound message, not on a call); owner alert falls back to email. |
 | PHONE_OTP_PEPPER | api | SHA-256 pepper for OTP hashes (min 16 chars). |
 | ANTHROPIC_API_KEY | api | K EC 7.3 — Claude Messages API for `#whatsapp` drafts + inbound simple-English translate. Empty → feature off (503). **Never auto-sends.** Not a Nest boot secret. |
-| ANTHROPIC_MODEL | api | Default `claude-sonnet-4-5`. Override only if Anthropic retires the alias. |
+| ANTHROPIC_MODEL | api | Default `claude-sonnet-5-5`. `claude-sonnet-4-5` was retired on the Claude API on 30 November 2026. |
 | ANTHROPIC_BASE_URL | api | Default `https://api.anthropic.com`. |
 
 ### WhatsApp Nest secrets (ops preflight — six)
