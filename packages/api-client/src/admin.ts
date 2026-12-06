@@ -555,18 +555,22 @@ export class EasyCasaAdminApi {
       z.unknown(),
     );
   }
-  replyWhatsAppInbound(handle: string, body: string, voice?: boolean): Promise<unknown> {
+  replyWhatsAppInbound(
+    handle: string,
+    body: string,
+    options?: { voice?: boolean; voiceOnly?: boolean; locale?: string },
+  ): Promise<unknown> {
     return this.request(
       `/admin/whatsapp/inbound/${encodeURIComponent(handle)}/reply`,
       z.unknown(),
-      { method: 'POST', body: JSON.stringify({ body, voice }) },
+      { method: 'POST', body: JSON.stringify({ body, ...options }) },
     );
   }
-  previewWhatsAppConsultantVoice(handle: string, body: string): Promise<unknown> {
+  previewWhatsAppConsultantVoice(handle: string, body: string, locale?: string): Promise<unknown> {
     return this.request(
       `/admin/whatsapp/inbound/${encodeURIComponent(handle)}/voice-preview`,
       z.unknown(),
-      { method: 'POST', body: JSON.stringify({ body }) },
+      { method: 'POST', body: JSON.stringify({ body, locale }) },
     );
   }
   sendWhatsAppFollowUp(handle: string, body: { staffName: string; subject: string }): Promise<unknown> {

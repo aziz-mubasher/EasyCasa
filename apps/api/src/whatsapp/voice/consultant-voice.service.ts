@@ -81,7 +81,12 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
     this.timer = null;
   }
 
-  decide(text: string, ctx: ConsultantVoiceContext, windowOpen: boolean): ConsultantVoiceDecision {
+  decide(
+    text: string,
+    ctx: ConsultantVoiceContext,
+    windowOpen: boolean,
+    options?: { operatorRequested?: boolean; maxSeconds?: number },
+  ): ConsultantVoiceDecision {
     return decideConsultantVoice({
       enabled: this.config.WA_CONSULTANT_VOICE_ENABLED,
       approvedLocales: this.config.WA_VOICE_REPLY_LOCALES,
@@ -94,6 +99,8 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
       charCap: this.config.WA_CONSULTANT_TTS_MONTHLY_CHAR_CAP,
       disclosureDue: ctx.disclosureDue,
       manifest: voiceManifest,
+      operatorRequested: options?.operatorRequested,
+      maxSeconds: options?.maxSeconds,
     });
   }
 
@@ -177,6 +184,8 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
     finalText: string;
     decision: ConsultantVoiceDecision;
     prompt?: string;
+    /** False sends the voice note without a following text bubble. */
+    includeText?: boolean;
   }): Promise<VoiceRenderResult> {
     const started = Date.now();
     const decision = input.decision;
@@ -192,6 +201,7 @@ export class ConsultantVoiceService implements OnModuleInit, OnModuleDestroy {
       disclosureUrls: decision.disclosureUrls,
       disclosureText,
       timeoutMs: CONSULTANT_VOICE_TIMEOUT_MS,
+      includeText: input.includeText !== false,
     }, {
       tts: (piece) => this.tts.synthesize({ text: piece, voiceId, model }),
       encode: (pcm) => encodeConsultantOpus(pcm),

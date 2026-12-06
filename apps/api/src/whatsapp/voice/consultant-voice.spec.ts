@@ -106,6 +106,23 @@ describe('consultant voice decision', () => {
     expect(row.reason).toBe('last_was_text');
   });
 
+  it('voices an operator request in the chosen language even when the customer wrote by text', () => {
+    const row = decision({ latestModality: 'text', operatorRequested: true, maxSeconds: 30 });
+    expect(row.eligible).toBe(true);
+    expect(row.locale).toBe('it');
+  });
+
+  it('refuses an operator voice note at 30 seconds or more', () => {
+    const row = decision({
+      operatorRequested: true,
+      maxSeconds: 30,
+      text: 'a'.repeat(14 * 30),
+      disclosureDue: false,
+    });
+    expect(row.eligible).toBe(false);
+    expect(row.reason).toBe('too_long');
+  });
+
   it('disables Hindi until a voice exists', () => {
     const row = decision({ locale: 'hi', approvedLocales: ['hi'] });
     expect(row.eligible).toBe(false);
@@ -168,6 +185,19 @@ describe('consultant voice render', () => {
     expect(result.voiced).toBe(true);
     expect(result.order[0]).toContain('disclosure.ogg');
     expect(result.order.at(-1)).toBe('text');
+
+    const voiceOnly = await renderConsultantVoice({
+      finalText: 'Buongiorno, la richiamiamo domani.',
+      spokenSha: row.spokenSha,
+      pieces: row.pieces,
+      disclosureUrls: row.disclosureUrls,
+      disclosureText: null,
+      timeoutMs: 20_000,
+      includeText: false,
+    }, deps());
+    expect(voiceOnly.voiced).toBe(true);
+    expect(voiceOnly.textSent).toBe(false);
+    expect(voiceOnly.order).not.toContain('text');
     expect(ports.order.at(-1)).toBe('text:Buongiorno, la richiamiamo domani.');
     expect(ports.texts).toEqual(row.pieces);
     expect(ports.texts.join('')).not.toMatch(/English|Describe the reply/);

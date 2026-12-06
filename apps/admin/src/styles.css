@@ -1274,6 +1274,22 @@ select {
   color: var(--ochre, #8a5a00);
 }
 
+.ecwa__voice-player {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ecwa__voice-player audio {
+  width: 100%;
+}
+
+.ecwa__voice-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
 /* Same row split as Banks4All: the message field takes the leftover width, Send stays beside it. */
 .ecwa__composer-row {
   display: flex;
