@@ -7,6 +7,10 @@ import { voiceString } from './pack';
 export const CONSULTANT_VOICE_TIMEOUT_MS = 20_000;
 export const CONSULTANT_VOICE_MAX_PARTS = 3;
 export const PREVIEW_TTL_MS = 10 * 60 * 1000;
+/** Same shape as the call-recording sweep: boot, then a timer. This one is 30s. */
+export const CONSULTANT_RENDER_SWEEP_MS = 30_000;
+/** A rendering row older than this is sent as text by the sweep. */
+export const CONSULTANT_RENDER_LOST_AFTER_MS = 60_000;
 
 /** Templates are never voiced. Follow-up and call-permission stay on their own endpoints. */
 export const CONSULTANT_TEMPLATE_VOICE = false;
@@ -18,7 +22,9 @@ export type ConsultantFallbackReason =
   | 'too_long'
   | 'cap_reached'
   | 'tts_failed'
+  | 'transcode_failed'
   | 'upload_failed'
+  | 'render_lost'
   | 'consultant_off'
   | 'last_was_text';
 
@@ -122,6 +128,11 @@ export type VoiceRenderDeps = {
   sendText: (body: string) => Promise<{ ok: boolean; messageId?: string | null }>;
   cacheGet: (sha: string) => Buffer[] | null;
   cacheSet: (sha: string, parts: Buffer[]) => void;
+  /**
+   * Claim one part while the row is still rendering.
+   * False means a sweep or an earlier send already owns it, so this call must not send.
+   */
+  claim?: (part: string) => Promise<boolean>;
 };
 
 export type VoiceRenderResult = {
@@ -159,23 +170,41 @@ export async function renderConsultantVoice(input: {
   let cancelled = false;
   const durationS = Math.round(input.pieces.reduce((sum, piece) => sum + estimateSpokenSeconds(piece), 0));
   const spokenChars = spokenLength(input.pieces.join(''));
-  let finalSend: Promise<{ ok: boolean; messageId?: string | null }> | null = null;
+  const claim = (part: string) => (deps.claim ? deps.claim(part) : Promise.resolve(true));
+  let finalSend: Promise<{ ok: boolean; messageId: string | null; skipped: boolean }> | null = null;
   const sendFinal = () => {
-    finalSend ??= deps.sendText(input.finalText).then((text) => {
+    finalSend ??= (async () => {
+      if (!(await claim('text'))) return { ok: false, messageId: null, skipped: true };
+      const text = await deps.sendText(input.finalText);
       order.push('text');
-      return text;
-    });
+      return { ok: text.ok, messageId: text.messageId ?? null, skipped: false };
+    })();
     return finalSend;
   };
 
+  const lost = (): VoiceRenderResult => ({
+    voiced: false,
+    reason: 'render_lost',
+    reused,
+    textSent: false,
+    messageId: null,
+    audioParts: 0,
+    audioBytes: 0,
+    audioDurationS: 0,
+    ttsChars: charged,
+    freshChars: charged,
+    order,
+  });
+
   const textOnly = async (reason: ConsultantFallbackReason): Promise<VoiceRenderResult> => {
     const text = await sendFinal();
+    if (text.skipped) return lost();
     return {
       voiced: false,
       reason,
       reused,
       textSent: text.ok,
-      messageId: text.messageId ?? null,
+      messageId: text.messageId,
       audioParts: 0,
       audioBytes: 0,
       audioDurationS: 0,
@@ -214,6 +243,7 @@ export async function renderConsultantVoice(input: {
       if (input.disclosureUrls.length > 0) {
         for (const url of input.disclosureUrls) {
           if (cancelled) return 'cancelled';
+          if (!(await claim('disclosure'))) return lost();
           const sent = await deps.sendLink(url);
           if (cancelled) return 'cancelled';
           if (!sent.ok) throw new Error('upload');
@@ -221,13 +251,16 @@ export async function renderConsultantVoice(input: {
         }
       } else if (input.disclosureText) {
         if (cancelled) return 'cancelled';
+        if (!(await claim('disclosure'))) return lost();
         const sent = await deps.sendText(input.disclosureText);
         if (cancelled) return 'cancelled';
         if (!sent.ok) throw new Error('upload');
         order.push('disclosure-text');
       }
-      for (const mediaId of mediaIds) {
+      for (let index = 0; index < mediaIds.length; index += 1) {
+        const mediaId = mediaIds[index]!;
         if (cancelled) return 'cancelled';
+        if (!(await claim(`audio:${index}`))) return lost();
         const sent = await deps.sendId(mediaId);
         if (cancelled) return 'cancelled';
         if (!sent.ok) throw new Error('upload');
@@ -235,13 +268,14 @@ export async function renderConsultantVoice(input: {
       }
       if (cancelled) return 'cancelled';
       const text = await sendFinal();
+      if (text.skipped) return lost();
       const bytes = parts.reduce((sum, part) => sum + part.length, 0);
       return {
         voiced: text.ok,
         reason: text.ok ? null : 'tts_failed',
         reused,
         textSent: text.ok,
-        messageId: text.messageId ?? null,
+        messageId: text.messageId,
         audioParts: parts.length,
         audioBytes: bytes,
         audioDurationS: durationS,
@@ -251,13 +285,7 @@ export async function renderConsultantVoice(input: {
       };
     } catch (err) {
       if (cancelled) return 'cancelled';
-      const message = err instanceof Error ? err.message : '';
-      const reason: ConsultantFallbackReason = message === 'too_long'
-        ? 'too_long'
-        : message === 'upload'
-          ? 'upload_failed'
-          : 'tts_failed';
-      return textOnly(reason);
+      return textOnly(consultantFallbackFromError(err));
     }
   };
 
@@ -299,4 +327,58 @@ export class ConsultantPreviewCache {
   clear(): void {
     this.rows.clear();
   }
+}
+
+export type DisclosureMode = 'clip' | 'text' | 'none';
+
+/** Clip when the manifest matches. Text only while that clip is absent. Never both. */
+export function consultantDisclosureMode(input: {
+  disclosureDue: boolean;
+  disclosureUrls: readonly string[];
+  locale: string | null;
+}): DisclosureMode {
+  if (!input.disclosureDue) return 'none';
+  if (input.disclosureUrls.length > 0) return 'clip';
+  return input.locale ? 'text' : 'none';
+}
+
+export function consultantRenderIsLost(
+  renderStartedAt: Date | null,
+  now: Date,
+  lostAfterMs = CONSULTANT_RENDER_LOST_AFTER_MS,
+): boolean {
+  if (!renderStartedAt) return false;
+  return now.getTime() - renderStartedAt.getTime() > lostAfterMs;
+}
+
+export function consultantFallbackFromError(err: unknown): ConsultantFallbackReason {
+  const message = err instanceof Error ? err.message : '';
+  if (message === 'too_long') return 'too_long';
+  if (message === 'upload') return 'upload_failed';
+  if (message.includes('ffmpeg')) return 'transcode_failed';
+  return 'tts_failed';
+}
+
+export type LostRenderRow = { id: string; body: string; waId: string };
+
+/**
+ * Sends the stored text once for each rendering row the caller already decided is stale.
+ * A claim that loses does not send. The caller marks the row after the send.
+ */
+export async function sweepLostConsultantRenders(deps: {
+  loadDue: () => Promise<LostRenderRow[]>;
+  claimText: (id: string) => Promise<boolean>;
+  sendText: (row: LostRenderRow) => Promise<{ ok: boolean; messageId: string | null }>;
+  markLost: (id: string, messageId: string | null) => Promise<void>;
+}): Promise<number> {
+  const due = await deps.loadDue();
+  let sent = 0;
+  for (const row of due) {
+    const claimed = await deps.claimText(row.id);
+    if (!claimed) continue;
+    const result = await deps.sendText(row);
+    await deps.markLost(row.id, result.ok ? result.messageId : null);
+    sent += 1;
+  }
+  return sent;
 }

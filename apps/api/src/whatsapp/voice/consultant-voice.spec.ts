@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
@@ -7,13 +8,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { WhatsAppInboundAdminService } from '../whatsapp-inbound-admin.service';
 import { waHandleFor } from '../wa-handle';
 import {
+  CONSULTANT_RENDER_LOST_AFTER_MS,
   CONSULTANT_TEMPLATE_VOICE,
   CONSULTANT_VOICE_MAX_PARTS,
   ConsultantPreviewCache,
+  consultantDisclosureMode,
+  consultantFallbackFromError,
+  consultantRenderIsLost,
   decideConsultantVoice,
   renderConsultantVoice,
+  sweepLostConsultantRenders,
   type VoiceRenderDeps,
 } from './consultant-voice';
+import { encodeConsultantOpus } from './consultant-encode';
 import type { VoiceManifest } from './manifest';
 import { voiceString } from './pack';
 import { CLIP_MAX_BYTES, estimateOpusBytes, sha256 } from './spoken';
@@ -253,6 +260,129 @@ describe('consultant voice persistence', () => {
   });
 });
 
+describe('consultant voice recovery', () => {
+  it('sends a lost render as text once, and a second sweep sends nothing', async () => {
+    const row = { id: 'row-1', body: 'Buongiorno.', waId: '393331112233' };
+    const claimed = new Set<string>();
+    const sends: string[] = [];
+    const marked: string[] = [];
+    const deps = {
+      loadDue: async () => [row],
+      claimText: async (id: string) => {
+        if (claimed.has(id)) return false;
+        claimed.add(id);
+        return true;
+      },
+      sendText: async (item: { body: string }) => {
+        sends.push(item.body);
+        return { ok: true, messageId: 'wamid.lost' };
+      },
+      markLost: async (id: string) => {
+        marked.push(id);
+      },
+    };
+    await expect(sweepLostConsultantRenders(deps)).resolves.toBe(1);
+    await expect(sweepLostConsultantRenders(deps)).resolves.toBe(0);
+    expect(sends).toEqual(['Buongiorno.']);
+    expect(marked).toEqual(['row-1']);
+    const now = new Date('2026-12-06T12:00:00.000Z');
+    const started = new Date(now.getTime() - CONSULTANT_RENDER_LOST_AFTER_MS - 1);
+    expect(consultantRenderIsLost(started, now)).toBe(true);
+    expect(consultantRenderIsLost(new Date(now.getTime() - 1_000), now)).toBe(false);
+  });
+
+  it('sends the disclosure as text until the clip exists, and never both', async () => {
+    const sentence = voiceString('it', 'voice.consultant_disclosure');
+    const missing = decision({ disclosureDue: true, manifest: { schema: 'ec-wa-voice-manifest/1', clips: [] } });
+    expect(consultantDisclosureMode(missing)).toBe('text');
+    const ports = deps();
+    const spoken = await renderConsultantVoice({
+      finalText: 'Buongiorno, la richiamiamo domani.',
+      spokenSha: missing.spokenSha,
+      pieces: missing.pieces,
+      disclosureUrls: [],
+      disclosureText: sentence,
+      timeoutMs: 20_000,
+    }, ports);
+    expect(spoken.order[0]).toBe('disclosure-text');
+    expect(ports.order[0]).toBe(`text:${sentence}`);
+    expect(ports.order.filter((item) => item.startsWith('link:'))).toEqual([]);
+    expect(ports.order.at(-1)).toBe('text:Buongiorno, la richiamiamo domani.');
+
+    const present = decision({ disclosureDue: true });
+    expect(consultantDisclosureMode(present)).toBe('clip');
+    const clip = deps();
+    const voiced = await renderConsultantVoice({
+      finalText: 'Buongiorno, la richiamiamo domani.',
+      spokenSha: present.spokenSha,
+      pieces: present.pieces,
+      disclosureUrls: present.disclosureUrls,
+      disclosureText: sentence,
+      timeoutMs: 20_000,
+    }, clip);
+    expect(voiced.order[0]).toContain('disclosure.ogg');
+    expect(clip.order.some((item) => item.includes(sentence))).toBe(false);
+
+    const again = decision({ disclosureDue: false });
+    expect(consultantDisclosureMode(again)).toBe('none');
+    expect(again.disclosureUrls).toEqual([]);
+  });
+
+  it('does not send the text when the sweep already claimed the row', async () => {
+    const row = decision({ disclosureDue: false });
+    const ports = deps({
+      claim: async (part: string) => part !== 'text',
+    });
+    const result = await renderConsultantVoice({
+      finalText: row.spoken,
+      spokenSha: row.spokenSha,
+      pieces: row.pieces,
+      disclosureUrls: [],
+      disclosureText: null,
+      timeoutMs: 20_000,
+    }, ports);
+    expect(result.reason).toBe('render_lost');
+    expect(result.textSent).toBe(false);
+    expect(ports.sendText).not.toHaveBeenCalled();
+  });
+
+  it('names a failed transcode separately from a speech failure', () => {
+    expect(consultantFallbackFromError(new Error('ffmpeg exit 1'))).toBe('transcode_failed');
+  });
+
+  it('transcodes through pipes to 32 kb/s mono 48 kHz and writes no temp file', async () => {
+    const source = readFileSync(join(process.cwd(), 'src/whatsapp/voice/consultant-encode.ts'), 'utf8');
+    expect(source).not.toMatch(/writeFile|createWriteStream|mkdtemp|tmpdir|\/tmp/);
+    expect(source).toContain("'-b:a', '32k'");
+    expect(source).toContain("'-ar', '48000'");
+    const probe = spawnSync('ffprobe', ['-version']);
+    expect(probe.status).toBe(0);
+    const samples = 44_100;
+    const pcm = Buffer.alloc(samples * 2);
+    for (let i = 0; i < samples; i += 1) {
+      pcm.writeInt16LE(((i * 17) % 40_001) - 20_000, i * 2);
+    }
+    const ogg = await encodeConsultantOpus(pcm);
+    const spec = spawnSync('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'stream=codec_name,sample_rate,channels',
+      '-of', 'json',
+      '-i', 'pipe:0',
+    ], { input: ogg });
+    expect(spec.status).toBe(0);
+    const parsed = JSON.parse(spec.stdout.toString()) as {
+      streams?: Array<{ codec_name?: string; sample_rate?: string; channels?: number }>;
+    };
+    const stream = parsed.streams?.[0];
+    expect(stream?.codec_name).toBe('opus');
+    expect(stream?.sample_rate).toBe('48000');
+    expect(stream?.channels).toBe(1);
+    const bitsPerSecond = (ogg.length * 8) / (samples / 44_100);
+    expect(bitsPerSecond).toBeGreaterThan(24_000);
+    expect(bitsPerSecond).toBeLessThan(48_000);
+  });
+});
+
 describe('consultant reply send', () => {
   const now = new Date('2026-12-06T10:00:00.000Z');
   const waId = '393331112233';
@@ -339,8 +469,10 @@ describe('consultant reply send', () => {
     expect(first.cloud.sendTextFrom).not.toHaveBeenCalled();
     const args = first.insertChain.values.mock.calls as unknown as Array<[Record<string, unknown>]>;
     const stored = args[0]?.[0];
-    expect(stored.voiceStatus).toBe('rendering');
-    expect(stored.sentTextSha).toBe(sha256(row.spoken));
+    expect(stored?.voiceStatus).toBe('rendering');
+    expect(stored?.sentTextSha).toBe(sha256(row.spoken));
+    expect(stored?.renderStartedAt).toBeInstanceOf(Date);
+    expect(stored?.disclosureMode).toBe('none');
     expect(spokenLength(row.spoken)).toBeLessThanOrEqual(1500);
 
     const second = service(voice);

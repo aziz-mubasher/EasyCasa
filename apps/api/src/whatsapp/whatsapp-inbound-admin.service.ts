@@ -31,6 +31,7 @@ import {
 } from './call-permission-templates';
 import { WhatsAppLiveInboxService, archiveSendsOnLiveNumber } from './whatsapp-live-inbox.service';
 import { VoiceCallsService } from './voice/voice-calls.service';
+import { consultantDisclosureMode } from './voice/consultant-voice';
 import { ConsultantVoiceService } from './voice/consultant-voice.service';
 import { waAiForbiddenReason, isCreditAdviceDraft } from './whatsapp-ai.prompts';
 import { waConsultantVoiceFallback } from '../observability/metrics';
@@ -688,6 +689,9 @@ export class WhatsAppInboundAdminService {
           voiceStatus: 'rendering',
           spokenTextSha: decision.spokenSha,
           sentTextSha: decision.sentSha,
+          renderStartedAt: sentAt,
+          partsSent: [],
+          disclosureMode: consultantDisclosureMode(decision),
         })
         .returning({ id: waThreadOutbound.id });
       const rowId = inserted[0]!.id;

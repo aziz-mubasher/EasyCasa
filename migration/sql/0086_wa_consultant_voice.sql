@@ -14,7 +14,10 @@ ALTER TABLE wa_thread_outbound
   ADD COLUMN IF NOT EXISTS audio_bytes integer,
   ADD COLUMN IF NOT EXISTS voice_fallback_reason text,
   ADD COLUMN IF NOT EXISTS spoken_text_sha text,
-  ADD COLUMN IF NOT EXISTS sent_text_sha text;
+  ADD COLUMN IF NOT EXISTS sent_text_sha text,
+  ADD COLUMN IF NOT EXISTS render_started_at timestamptz,
+  ADD COLUMN IF NOT EXISTS parts_sent jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS disclosure_mode text;
 
 ALTER TABLE wa_thread_outbound
   DROP CONSTRAINT IF EXISTS wa_thread_outbound_voice_status_check;
@@ -37,11 +40,20 @@ ALTER TABLE wa_thread_outbound
       'too_long',
       'cap_reached',
       'tts_failed',
+      'transcode_failed',
       'upload_failed',
+      'render_lost',
       'consultant_off',
       'last_was_text'
     )
   );
+
+ALTER TABLE wa_thread_outbound
+  DROP CONSTRAINT IF EXISTS wa_thread_outbound_disclosure_mode_check;
+
+ALTER TABLE wa_thread_outbound
+  ADD CONSTRAINT wa_thread_outbound_disclosure_mode_check
+  CHECK (disclosure_mode IS NULL OR disclosure_mode IN ('clip', 'text', 'none'));
 
 COMMENT ON COLUMN wa_thread_outbound.modality IS
   'text, or voice+text when a consultant reply was eligible for a voice note. Audio bytes are not stored.';
@@ -54,3 +66,12 @@ COMMENT ON COLUMN wa_thread_outbound.spoken_text_sha IS
 
 COMMENT ON COLUMN wa_thread_outbound.sent_text_sha IS
   'sha256 of the final text that was sent. Speech is derived from this text.';
+
+COMMENT ON COLUMN wa_thread_outbound.render_started_at IS
+  'When the in-process render began. A row still rendering after 60s is recovered as text.';
+
+COMMENT ON COLUMN wa_thread_outbound.parts_sent IS
+  'Labels of parts already handed to Meta: disclosure, audio:N, text. Audio bytes are not stored.';
+
+COMMENT ON COLUMN wa_thread_outbound.disclosure_mode IS
+  'clip when the manifest has the disclosure, text until that clip exists, none after the first voice of the window.';

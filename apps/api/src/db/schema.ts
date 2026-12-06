@@ -698,6 +698,12 @@ export const waThreadOutbound = pgTable(
     voiceFallbackReason: text('voice_fallback_reason'),
     spokenTextSha: text('spoken_text_sha'),
     sentTextSha: text('sent_text_sha'),
+    /** Set when the in-process render starts. The sweep uses this, not sent_at. */
+    renderStartedAt: timestamp('render_started_at', { withTimezone: true }),
+    /** Part labels already handed to Meta. The audio itself is not stored. */
+    partsSent: jsonb('parts_sent').$type<string[]>().notNull().default([]),
+    /** clip, text, or none. Text is the interim form until the disclosure clip is in the manifest. */
+    disclosureMode: text('disclosure_mode'),
   },
   (t) => ({
     providerMessageIdKey: uniqueIndex('wa_thread_outbound_provider_message_id_key').on(

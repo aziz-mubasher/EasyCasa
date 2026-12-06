@@ -983,7 +983,12 @@ function VoiceChip({ item }: { item: TimelineItem }) {
   if (item.voiceStatus === 'rendering') {
     return <p className="ecwa__voice-chip">{CONSULTANT_VOICE_ADMIN['chip.rendering']}</p>;
   }
-  if (item.voiceFallbackReason === 'tts_failed' || item.voiceFallbackReason === 'upload_failed') {
+  if (
+    item.voiceFallbackReason === 'tts_failed'
+    || item.voiceFallbackReason === 'upload_failed'
+    || item.voiceFallbackReason === 'transcode_failed'
+    || item.voiceFallbackReason === 'render_lost'
+  ) {
     return <p className="ecwa__voice-chip">{CONSULTANT_VOICE_ADMIN['chip.failed']}</p>;
   }
   if (item.voiceStatus === 'sent' && item.modality === 'voice+text') {
