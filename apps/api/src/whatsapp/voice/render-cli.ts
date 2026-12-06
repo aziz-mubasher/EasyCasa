@@ -1,10 +1,20 @@
 /**
- * Offline clip renderer. The API process never imports this.
- * Run: pnpm --filter @easycasa/api exec tsx src/whatsapp/voice/render-cli.ts
- * or:  pnpm exec tsx tools/wa-voice/render.ts
- *
- * Needs ELEVENLABS_TTS_API_KEY on the operator machine. The server has no TTS key.
+ * Offline clip renderer. The API process never imports this and this file
+ * does not read process.env. The operator entry is tools/wa-voice/render.ts,
+ * which passes the TTS key in. The server has no TTS key.
  */
+export type RenderEnv = {
+  ELEVENLABS_TTS_MODEL?: string;
+  EC_VOICE_ID_HI?: string;
+  ELEVENLABS_TTS_API_KEY?: string;
+  ELEVENLABS_API_BASE_URL?: string;
+  WA_VOICE_CLIP_BASE_URL?: string;
+  WA_VOICE_S3_BUCKET?: string;
+  WA_VOICE_S3_ENDPOINT?: string;
+  WA_VOICE_S3_REGION?: string;
+  WA_VOICE_S3_ACCESS_KEY?: string;
+  WA_VOICE_S3_SECRET_KEY?: string;
+};
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -24,10 +34,10 @@ const PRONUNCIATION = [
 
 type DictionaryLocator = { pronunciation_dictionary_id: string; version_id: string };
 
-export async function main(argv = process.argv.slice(2)): Promise<number> {
+export async function main(argv: string[] = [], env: RenderEnv = {}): Promise<number> {
   const planOnly = argv.includes('--plan-only');
-  const model = process.env.ELEVENLABS_TTS_MODEL?.trim() || undefined;
-  const hindi = process.env.EC_VOICE_ID_HI?.trim() || null;
+  const model = env.ELEVENLABS_TTS_MODEL?.trim() || undefined;
+  const hindi = env.EC_VOICE_ID_HI?.trim() || null;
   const { clips, skippedLocales } = planClips({ model, hindiVoiceId: hindi });
   const warned = new Set<string>();
   for (const clip of clips) {
@@ -59,17 +69,17 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     await writeFile(path.join(outDir, `review_${locale}.html`), html, 'utf8');
   }
 
-  const key = process.env.ELEVENLABS_TTS_API_KEY?.trim() ?? '';
+  const key = env.ELEVENLABS_TTS_API_KEY?.trim() ?? '';
   if (planOnly || !key) {
     if (!key) console.error('ELEVENLABS_TTS_API_KEY is unset. Review HTML lists the text only. No audio was rendered.');
     return 0;
   }
 
-  const base = (process.env.ELEVENLABS_API_BASE_URL?.trim() || 'https://api.elevenlabs.io').replace(/\/$/, '');
+  const base = (env.ELEVENLABS_API_BASE_URL?.trim() || 'https://api.elevenlabs.io').replace(/\/$/, '');
   const dictionary = await ensureDictionary(base, key);
   console.log(`pronunciation dictionary ${dictionary.pronunciation_dictionary_id} version ${dictionary.version_id}`);
   const manifestPath = path.join(repoDir, 'apps/api/src/whatsapp/voice/voice-manifest.json');
-  const clipBase = (process.env.WA_VOICE_CLIP_BASE_URL ?? '').replace(/\/$/, '');
+  const clipBase = (env.WA_VOICE_CLIP_BASE_URL ?? '').replace(/\/$/, '');
   const rendered = [];
   for (const clip of clips) {
     const audio = await renderOne(base, key, clip, dictionary);
@@ -92,8 +102,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       text_sha: clip.text_sha,
       rendered_at: new Date().toISOString(),
     });
-    if (process.env.WA_VOICE_S3_BUCKET && process.env.WA_VOICE_S3_ENDPOINT) {
-      await uploadClip(clip, audio);
+    if (env.WA_VOICE_S3_BUCKET && env.WA_VOICE_S3_ENDPOINT) {
+      await uploadClip(env, clip, audio);
     }
   }
   for (const [locale, rows] of byLocale) {
@@ -180,28 +190,20 @@ function runFfmpeg(args: string[], input: Buffer): Promise<Buffer> {
   });
 }
 
-async function uploadClip(clip: PlannedClip, bytes: Buffer): Promise<void> {
+async function uploadClip(env: RenderEnv, clip: PlannedClip, bytes: Buffer): Promise<void> {
+  const accessKeyId = env.WA_VOICE_S3_ACCESS_KEY ?? '';
+  const cred = env.WA_VOICE_S3_SECRET_KEY ?? '';
   const client = new S3Client({
-    region: process.env.WA_VOICE_S3_REGION || 'us-east-1',
-    endpoint: process.env.WA_VOICE_S3_ENDPOINT,
+    region: env.WA_VOICE_S3_REGION || 'us-east-1',
+    endpoint: env.WA_VOICE_S3_ENDPOINT,
     forcePathStyle: true,
-    credentials: {
-      accessKeyId: process.env.WA_VOICE_S3_ACCESS_KEY || '',
-      secretAccessKey: process.env.WA_VOICE_S3_SECRET_KEY || '',
-    },
+    credentials: { accessKeyId, secretAccessKey: cred },
   });
   await client.send(new PutObjectCommand({
-    Bucket: process.env.WA_VOICE_S3_BUCKET,
+    Bucket: env.WA_VOICE_S3_BUCKET,
     Key: `${clip.locale}/${clip.object_key}.ogg`,
     Body: bytes,
     ContentType: 'audio/ogg',
   }));
 }
 
-const entry = process.argv[1] ?? '';
-if (entry.endsWith('render-cli.ts') || entry.endsWith('render-cli.js')) {
-  main().then((code) => process.exit(code)).catch((err: unknown) => {
-    console.error(err instanceof Error ? err.message : err);
-    process.exit(1);
-  });
-}
