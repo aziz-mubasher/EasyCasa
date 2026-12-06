@@ -1,4 +1,5 @@
 import type { ApiConfig } from '../../config';
+import { CONSULTANT_PCM_FORMAT } from './consultant-encode';
 
 export type TtsRequest = {
   text: string;
@@ -27,7 +28,7 @@ export class ConsultantTtsClient {
     const key = this.config.ELEVENLABS_TTS_API_KEY.trim();
     if (!key) throw new Error('tts_not_configured');
     const base = this.config.ELEVENLABS_API_BASE_URL.replace(/\/$/, '');
-    const url = `${base}/v1/text-to-speech/${encodeURIComponent(input.voiceId)}?output_format=pcm_44100&enable_logging=false`;
+    const url = `${base}/v1/text-to-speech/${encodeURIComponent(input.voiceId)}?output_format=${CONSULTANT_PCM_FORMAT}&enable_logging=false`;
     const dictionaryId = this.config.ELEVENLABS_PRONUNCIATION_DICTIONARY_ID.trim();
     const versionId = this.config.ELEVENLABS_PRONUNCIATION_DICTIONARY_VERSION_ID.trim();
     const body: Record<string, unknown> = {
