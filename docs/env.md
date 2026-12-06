@@ -69,10 +69,10 @@ Whenever you add a variable in code, add it here and to `.env.example`.
 | DESK_TO_EASYCASA_SECRET | api | HMAC for `Authorization: Bearer` on `/api/desk/voice-callbacks`. Empty rejects every desk call. A different value from any other line. |
 | ELEVENLABS_API_KEY | api | ElevenLabs `xi-api-key`. Superadmin Listen streams the recording and does not store it. The same key loads `#whatsapp/live` and sends the follow-up template on the live number. Empty disables both. |
 | ELEVENLABS_API_BASE_URL | api | Default `https://api.elevenlabs.io`. |
-| WA_VOICE_IN_ENABLED | api | Transcribe inbound WhatsApp voice notes (`audio.voice`). Default `false` (today's media refusal). |
+| WA_VOICE_IN_ENABLED | api | Transcribe inbound WhatsApp voice notes (`audio.voice`) shorter than 30 seconds. Longer notes stay media and are not sent to ElevenLabs. Default `false`. |
 | WA_VOICE_REPLY_ENABLED | api | Allow pre-rendered voice replies. Default `false`. |
 | WA_VOICE_REPLY_LOCALES | api | Comma list of locales whose clips AZM has listened to. Default empty. |
-| ELEVENLABS_STT_API_KEY | api | Speech-to-text scoped key for Scribe. Not the playback key. Empty disables transcription. `enable_logging=false` is sent and is not a zero-retention guarantee. Customer copy: transcribed by ElevenLabs as our processor; we delete the audio immediately after transcription. |
+| ELEVENLABS_STT_API_KEY | api | Speech-to-text scoped key for Scribe. Not the playback key. Empty disables transcription. Zero-retention mode is not requested, because this account rejects it. Customer copy: transcribed by ElevenLabs as our processor; we delete the audio immediately after transcription. Do not say the provider never stores it. |
 | ELEVENLABS_STT_MODEL | api | Default `scribe_v2`. |
 | WA_VOICE_MAX_BYTES | api | Default 16777216 (16 MB). Larger voice notes are not transcribed. |
 | WA_VOICE_CLIP_BASE_URL | api | Public HTTPS base for non-personal clip files. Meta fetches the link. |

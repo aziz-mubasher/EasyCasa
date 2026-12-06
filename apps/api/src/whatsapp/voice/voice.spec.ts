@@ -125,6 +125,7 @@ describe('inbound voice notes', () => {
       WHATSAPP_TOKEN: 'token',
     } as never);
     svc.fetcher = { fetch: async () => ({ ok: true as const, bytes }) };
+    svc.duration = async () => 8;
     svc.scribe = {
       transcribe: async () => ({
         ok: true as const,
@@ -137,6 +138,38 @@ describe('inbound voice notes', () => {
     expect(accepted).toEqual({ kind: 'ready', localeToSet: 'it' });
     expect(stored).not.toContain('RSSMRA85T10A562S');
     expect(stored.toLowerCase()).not.toContain('via roma');
+    expect(bytes.every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('does not send a voice note of 30 seconds or more to ElevenLabs', async () => {
+    const bytes = Buffer.from('long-note');
+    let called = false;
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [{
+              id: 'row-1',
+              messageType: 'audio',
+              audioVoice: true,
+              providerMediaId: 'media-1',
+              waId: SENDER,
+            }],
+          }),
+        }),
+      }),
+    };
+    const svc = new VoiceNotesService(db as never, { WA_VOICE_IN_ENABLED: true } as never);
+    svc.fetcher = { fetch: async () => ({ ok: true as const, bytes }) };
+    svc.duration = async () => 30;
+    svc.scribe = {
+      transcribe: async () => {
+        called = true;
+        return { ok: true as const, text: 'no', language: 'it', durationS: 30 };
+      },
+    };
+    await expect(svc.accept('row-1', 'it')).resolves.toEqual({ kind: 'media' });
+    expect(called).toBe(false);
     expect(bytes.every((byte) => byte === 0)).toBe(true);
   });
 
@@ -161,6 +194,8 @@ describe('inbound voice notes', () => {
       const source = readFileSync(path.join(dir, file), 'utf8');
       for (const word of banned) expect(source).not.toContain(word);
     }
+    const scribe = readFileSync(path.join(dir, 'scribe.ts'), 'utf8');
+    expect(scribe).not.toContain('enable_logging=false');
     const inbound = readFileSync(path.join(__dirname, '../whatsapp-inbound.service.ts'), 'utf8');
     const intake = readFileSync(path.join(__dirname, '../whatsapp-intake.service.ts'), 'utf8');
     expect(inbound).not.toContain('graph.facebook.com');
