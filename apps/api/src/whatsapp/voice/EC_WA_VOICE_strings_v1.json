@@ -1,0 +1,75 @@
+{
+  "schema": "ec-wa-voice-strings/1",
+  "version": "1",
+  "date": "2026-12-06",
+  "brief": "EC-WA-VOICE-1",
+  "note": "Strings added for voice-note handling on the EC / Easy Legenda WhatsApp line. review=draft: a native speaker checks each locale before it is added to WA_VOICE_REPLY_LOCALES. Italian uses formal Lei, as the rest of the corpus. Punjabi is Shahmukhi, as the rest of the WhatsApp corpus.",
+  "strings": {
+    "voice.not_understood": {
+      "voiceable": true,
+      "review": "draft",
+      "it": "Non ho capito bene il messaggio vocale. Può registrarlo di nuovo, oppure scriverci?",
+      "en": "I couldn't understand the voice note clearly. Could you record it again, or write to us?",
+      "es": "No he entendido bien el mensaje de voz. ¿Puede grabarlo de nuevo o escribirnos?",
+      "hi": "आपका वॉइस संदेश ठीक से समझ में नहीं आया। क्या आप इसे दोबारा रिकॉर्ड कर सकते हैं, या लिखकर भेज सकते हैं?",
+      "ur": "آپ کا وائس میسج ٹھیک سے سمجھ نہیں آیا۔ کیا آپ اسے دوبارہ ریکارڈ کر سکتے ہیں، یا لکھ کر بھیج سکتے ہیں؟",
+      "pa": "تہاڈا وائس سنیہا چنگی طرح سمجھ نئیں آیا۔ کی تسیں اینوں دوبارہ ریکارڈ کر سکدے او، یا لکھ کے بھیج سکدے او؟",
+      "bn": "আপনার ভয়েস বার্তাটি ঠিকমতো বোঝা যায়নি। আবার রেকর্ড করে পাঠাতে পারবেন, অথবা লিখে জানাবেন?",
+      "ar": "لم أفهم الرسالة الصوتية بوضوح. هل يمكنك تسجيلها مرة أخرى، أو الكتابة لنا؟"
+    },
+    "voice.link_in_text": {
+      "voiceable": true,
+      "review": "draft",
+      "usage": "Appended to the SPOKEN version of any string whose text contains a URL. The URL itself is never spoken.",
+      "it": "Il link è nel messaggio scritto qui sotto.",
+      "en": "The link is in the written message below.",
+      "es": "El enlace está en el mensaje escrito de abajo.",
+      "hi": "लिंक नीचे लिखे संदेश में है।",
+      "ur": "لنک نیچے لکھے ہوئے پیغام میں ہے۔",
+      "pa": "لنک تھلے لکھے ہوئے سنیہے وچ اے۔",
+      "bn": "লিংকটি নিচের লেখা বার্তায় আছে।",
+      "ar": "الرابط موجود في الرسالة المكتوبة أدناه."
+    },
+    "voice.say_number": {
+      "voiceable": true,
+      "review": "draft",
+      "usage": "Closes the SPOKEN version of every list or menu, after the numbered options.",
+      "it": "Può rispondere anche con un messaggio vocale: dica il numero o il nome della scelta.",
+      "en": "You can also reply with a voice note: just say the number or the name of your choice.",
+      "es": "También puede responder con un mensaje de voz: diga el número o el nombre de la opción.",
+      "hi": "आप वॉइस संदेश से भी जवाब दे सकते हैं: बस विकल्प का नंबर या नाम बोलिए।",
+      "ur": "آپ وائس میسج سے بھی جواب دے سکتے ہیں: بس انتخاب کا نمبر یا نام بولیں۔",
+      "pa": "تسیں وائس سنیہے نال وی جواب دے سکدے او: بس چوݨ دا نمبر یا ناں بولو۔",
+      "bn": "আপনি ভয়েস বার্তাতেও উত্তর দিতে পারেন: শুধু পছন্দের নম্বর বা নামটি বলুন।",
+      "ar": "يمكنك أيضًا الرد برسالة صوتية: فقط قل رقم الخيار أو اسمه."
+    },
+    "voice.lang_text_only": {
+      "voiceable": false,
+      "review": "draft",
+      "usage": "TEXT. Sent once per 24h window when the customer sends a voice note in a locale whose voice replies are not enabled.",
+      "it": "Per ora in questa lingua rispondiamo solo per iscritto.",
+      "en": "For now we can only reply in writing in this language.",
+      "es": "Por ahora en este idioma solo podemos responder por escrito.",
+      "hi": "फ़िलहाल इस भाषा में हम केवल लिखकर जवाब दे सकते हैं।",
+      "ur": "فی الحال اس زبان میں ہم صرف لکھ کر جواب دے سکتے ہیں۔",
+      "pa": "ہالے ایس بولی وچ اسیں صرف لکھ کے جواب دے سکدے آں۔",
+      "bn": "আপাতত এই ভাষায় আমরা শুধু লিখে উত্তর দিতে পারি।",
+      "ar": "حاليًا يمكننا الرد بهذه اللغة كتابةً فقط."
+    }
+  },
+  "spoken_option_joiner": {
+    "usage": "How the render tool reads a numbered option: '<number word>, <label>.' Options are separated by a full stop so v3 pauses.",
+    "pattern": "{number_word}, {label}."
+  },
+  "number_words": {
+    "usage": "1..10. Index 0 = 1.",
+    "it": [["uno", "una", "primo", "prima"], ["due", "secondo", "seconda"], ["tre", "terzo", "terza"], ["quattro", "quarto", "quarta"], ["cinque", "quinto", "quinta"], ["sei", "sesto", "sesta"], ["sette", "settimo", "settima"], ["otto", "ottavo", "ottava"], ["nove", "nono", "nona"], ["dieci", "decimo", "decima"]],
+    "en": [["one", "first"], ["two", "second"], ["three", "third"], ["four", "fourth"], ["five", "fifth"], ["six", "sixth"], ["seven", "seventh"], ["eight", "eighth"], ["nine", "ninth"], ["ten", "tenth"]],
+    "es": [["uno", "una", "primero", "primera"], ["dos", "segundo", "segunda"], ["tres", "tercero", "tercera"], ["cuatro", "cuarto", "cuarta"], ["cinco", "quinto", "quinta"], ["seis", "sexto", "sexta"], ["siete", "séptimo", "séptima"], ["ocho", "octavo", "octava"], ["nueve", "noveno", "novena"], ["diez", "décimo", "décima"]],
+    "hi": [["एक", "पहला", "पहली"], ["दो", "दूसरा", "दूसरी"], ["तीन", "तीसरा", "तीसरी"], ["चार", "चौथा", "चौथी"], ["पांच", "पाँच", "पांचवां", "पाँचवाँ"], ["छह", "छः", "छठा"], ["सात", "सातवां"], ["आठ", "आठवां"], ["नौ", "नौवां"], ["दस", "दसवां"]],
+    "ur": [["ایک", "پہلا", "پہلی"], ["دو", "دوسرا", "دوسری"], ["تین", "تیسرا", "تیسری"], ["چار", "چوتھا", "چوتھی"], ["پانچ", "پانچواں"], ["چھ", "چھٹا"], ["سات", "ساتواں"], ["آٹھ", "آٹھواں"], ["نو", "نواں"], ["دس", "دسواں"]],
+    "pa": [["اک", "پہلا", "ਇੱਕ", "ਪਹਿਲਾ"], ["دو", "دوجا", "ਦੋ", "ਦੂਜਾ"], ["تن", "تیجا", "ਤਿੰਨ", "ਤੀਜਾ"], ["چار", "چوتھا", "ਚਾਰ", "ਚੌਥਾ"], ["پنج", "ਪੰਜ"], ["چھ", "ਛੇ"], ["ست", "ਸੱਤ"], ["اٹھ", "ਅੱਠ"], ["نوں", "ਨੌਂ"], ["دس", "ਦਸ"]],
+    "bn": [["এক", "প্রথম"], ["দুই", "দ্বিতীয়"], ["তিন", "তৃতীয়"], ["চার", "চতুর্থ"], ["পাঁচ", "পঞ্চম"], ["ছয়", "ষষ্ঠ"], ["সাত", "সপ্তম"], ["আট", "অষ্টম"], ["নয়", "নবম"], ["দশ", "দশম"]],
+    "ar": [["واحد", "واحدة", "الأول", "الاول"], ["اثنان", "اثنين", "الثاني"], ["ثلاثة", "ثلاث", "الثالث"], ["أربعة", "اربعة", "أربع", "الرابع"], ["خمسة", "خمس", "الخامس"], ["ستة", "ست", "السادس"], ["سبعة", "سبع", "السابع"], ["ثمانية", "ثماني", "الثامن"], ["تسعة", "تسع", "التاسع"], ["عشرة", "عشر", "العاشر"]]
+  }
+}

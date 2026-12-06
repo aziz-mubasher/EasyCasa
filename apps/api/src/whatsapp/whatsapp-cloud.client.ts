@@ -122,6 +122,21 @@ export class WhatsAppCloudClient {
     }
   }
 
+  /**
+   * Voice note by link. Graph v21.0 audio messages accept `voice: true`
+   * (https://developers.facebook.com/docs/whatsapp/cloud-api/messages/audio-messages).
+   * OGG/Opus mono is what WhatsApp shows inline. Media ids are not cached.
+   */
+  async sendVoiceNote(phoneE164: string, link: string): Promise<WhatsAppSendResult> {
+    if (!this.configured || !link.trim()) return { ok: false, reason: 'not_configured' };
+    return this.postMessages(this.messagesUrl(), {
+      messaging_product: 'whatsapp',
+      to: phoneE164.replace(/^\+/, ''),
+      type: 'audio',
+      audio: { link, voice: true },
+    });
+  }
+
   /** Free-form text inside an open customer-service window (EC-17). No template. */
   async sendText(phoneE164: string, text: string): Promise<WhatsAppSendResult> {
     return this.sendTextFrom(this.config.WHATSAPP_PHONE_NUMBER_ID, phoneE164, text);

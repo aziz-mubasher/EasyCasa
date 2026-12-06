@@ -35,6 +35,15 @@ type LeadDetail = LeadRow & {
     callLanguage: string;
     reminderSentAt: string | null;
   }>;
+  voiceCalls?: Array<{
+    id: string;
+    startedAt: string;
+    durationS: number | null;
+    language: string | null;
+    summary: string | null;
+    collected: Record<string, string>;
+    hasRecording: boolean;
+  }>;
 };
 
 function leadIdFromHash(): string | null {
@@ -83,6 +92,8 @@ export function WhatsAppLeads() {
   const [owner, setOwner] = useState('');
   const [product, setProduct] = useState('');
   const [selected, setSelected] = useState<string | null>(() => leadIdFromHash());
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+  const [recordingError, setRecordingError] = useState<string | null>(null);
 
   const list = useQuery({
     queryKey: ['whatsapp', 'leads', status, owner, product],
@@ -236,6 +247,56 @@ export function WhatsAppLeads() {
                 ))}
               </ul>
               {lead.summary ? <pre>{JSON.stringify(lead.summary, null, 2)}</pre> : <p className="muted">No summary yet.</p>}
+            </section>
+            <section>
+              <h2>WhatsApp calls</h2>
+              {(lead.voiceCalls ?? []).length === 0 ? <p className="muted">No calls yet.</p> : null}
+              {recordingError ? <p className="error">{recordingError}</p> : null}
+              {(lead.voiceCalls ?? []).map((voiceCall) => (
+                <dl key={voiceCall.id}>
+                  <div>
+                    <dt>When</dt>
+                    <dd>{voiceCall.startedAt}</dd>
+                  </div>
+                  <div>
+                    <dt>Length</dt>
+                    <dd>{voiceCall.durationS == null ? '—' : `${voiceCall.durationS}s`}</dd>
+                  </div>
+                  <div>
+                    <dt>Language</dt>
+                    <dd>{voiceCall.language ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Summary</dt>
+                    <dd>{voiceCall.summary ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Collected</dt>
+                    <dd>{Object.entries(voiceCall.collected ?? {}).map(([key, value]) => `${key}: ${value}`).join(' · ') || '—'}</dd>
+                  </div>
+                  {voiceCall.hasRecording ? (
+                    <div>
+                      <dt>Recording</dt>
+                      <dd>
+                        <button
+                          type="button"
+                          className="btn btn--sm"
+                          onClick={() => {
+                            setRecordingError(null);
+                            void api.fetchWhatsAppVoiceRecording(lead.id, voiceCall.id).then((blob) => {
+                              if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+                              setRecordingUrl(URL.createObjectURL(blob));
+                            }).catch(() => setRecordingError('Could not play the recording.'));
+                          }}
+                        >
+                          Play recording
+                        </button>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ))}
+              {recordingUrl ? <audio controls src={recordingUrl} /> : null}
             </section>
             <section>
               <h2>Call request</h2>

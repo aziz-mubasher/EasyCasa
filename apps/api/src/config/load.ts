@@ -85,6 +85,44 @@ const Schema = z
      * Header ElevenLabs-Signature, tolerance 30 minutes.
      */
     ELEVENLABS_WEBHOOK_SECRET: z.string().default(''),
+    /** EC-WA-VOICE-1. Off = today's media refusal for voice notes. */
+    WA_VOICE_IN_ENABLED: bool(false),
+    /** EC-WA-VOICE-1. Off = text replies only, even after a voice note. */
+    WA_VOICE_REPLY_ENABLED: bool(false),
+    /** Comma list of locales whose clips AZM has listened to. Empty = none. */
+    WA_VOICE_REPLY_LOCALES: z
+      .string()
+      .default('')
+      .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean)),
+    /** Speech-to-text only. Not the playback key and not a text-to-speech key. */
+    ELEVENLABS_STT_API_KEY: z.string().default(''),
+    /** Scribe model id. Default is Scribe v2 (`scribe_v2`). */
+    ELEVENLABS_STT_MODEL: z.string().default('scribe_v2'),
+    /** WhatsApp audio limit. Larger voice notes are not transcribed. */
+    WA_VOICE_MAX_BYTES: z.coerce.number().int().positive().default(16 * 1024 * 1024),
+    /** Public base URL of pre-rendered clips. Empty until the bucket is published. */
+    WA_VOICE_CLIP_BASE_URL: z.string().default(''),
+    /**
+     * Days a copied call recording is kept. Unset or invalid = do not copy (fail closed).
+     * AZM sets this with counsel.
+     */
+    CALL_RECORDING_RETENTION_DAYS: z
+      .string()
+      .optional()
+      .transform((value) => {
+        if (value == null || value.trim() === '') return null;
+        const days = Number(value);
+        if (!Number.isInteger(days) || days <= 0) return null;
+        return days;
+      }),
+    /**
+     * Post-call webhook allowlist. Other workspace agents (Banks4All, Scuola
+     * Video, SV) are acknowledged and not stored. Comma-separated. Empty rejects all.
+     */
+    EC_CALL_AGENT_IDS: z
+      .string()
+      .default('agent_4101m7mysnsyfv7v1bwh9gjp0r7b')
+      .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean)),
     /** Desk grant HMAC. Empty rejects every desk call. Not the webhook secret. */
     DESK_TO_EASYCASA_SECRET: z.string().default(''),
     /** xi-api-key. Superadmin playback, and the live WhatsApp inbox. The bytes are not stored. */

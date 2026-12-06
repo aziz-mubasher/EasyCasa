@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-import { createRequester, type RequesterOptions } from './http';
+import { ApiError, createRequester, type RequesterOptions } from './http';
 import {
   AssignmentSchema,
   CandidateSchema,
@@ -506,6 +506,19 @@ export class EasyCasaAdminApi {
   }
   getWhatsAppLead(id: string): Promise<unknown> {
     return this.request(`/admin/whatsapp/leads/${encodeURIComponent(id)}`, z.unknown());
+  }
+
+  /** Session-authenticated recording. The bytes are not a public URL. */
+  async fetchWhatsAppVoiceRecording(leadId: string, callId: string): Promise<Blob> {
+    const fetchFn = this.opts.fetchFn ?? fetch;
+    const headers = new Headers();
+    const token = this.opts.getAccessToken ? await this.opts.getAccessToken() : null;
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const base = this.opts.baseUrl.replace(/\/$/, '');
+    const path = `/admin/whatsapp/leads/${encodeURIComponent(leadId)}/voice-calls/${encodeURIComponent(callId)}/recording`;
+    const res = await fetchFn(`${base}${path}`, { headers });
+    if (!res.ok) throw new ApiError(res.status, `API ${res.status} for ${path}`);
+    return res.blob();
   }
   whatsappLeadForContact(contactId: string): Promise<{ leadId: string | null }> {
     return this.request(

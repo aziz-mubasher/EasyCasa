@@ -58,6 +58,62 @@ export const whatsappInboundForwardFailed = new Counter({
   registers: [registry],
 });
 
+/** EC-WA-VOICE-1 — counts only. No transcript or audio in the labels. */
+export const waVoiceNotesIn = new Counter({
+  name: 'wa_voice_notes_in_total',
+  help: 'Inbound WhatsApp voice notes transcribed',
+  labelNames: ['locale'] as const,
+  registers: [registry],
+});
+export const waVoiceSttFailed = new Counter({
+  name: 'wa_voice_stt_failed_total',
+  help: 'Voice notes that were not transcribed',
+  registers: [registry],
+});
+export const waVoiceNotUnderstood = new Counter({
+  name: 'wa_voice_not_understood_total',
+  help: 'Voice list choices that matched none or more than one option',
+  registers: [registry],
+});
+export const waVoiceRepliesSent = new Counter({
+  name: 'wa_voice_replies_sent_total',
+  help: 'Outbound WhatsApp voice notes accepted by Graph',
+  labelNames: ['locale'] as const,
+  registers: [registry],
+});
+export const waVoiceTextFallback = new Counter({
+  name: 'wa_voice_text_fallback_total',
+  help: 'Voice reply items sent as text',
+  labelNames: ['reason'] as const,
+  registers: [registry],
+});
+export const waVoiceCallsRejectedAgent = new Counter({
+  name: 'wa_voice_calls_rejected_agent_total',
+  help: 'Post-call webhooks whose agent_id is outside EC_CALL_AGENT_IDS',
+  labelNames: ['agent'] as const,
+  registers: [registry],
+});
+export const waVoiceCallsReceived = new Counter({
+  name: 'wa_voice_calls_received_total',
+  help: 'WhatsApp calls recorded from the ElevenLabs post-call webhook',
+  registers: [registry],
+});
+export const waVoiceCallCallbacks = new Counter({
+  name: 'wa_voice_call_callbacks_total',
+  help: 'Callback requests created from a WhatsApp call',
+  registers: [registry],
+});
+export const waVoiceRecordingsStored = new Counter({
+  name: 'wa_voice_recordings_stored_total',
+  help: 'Call recordings copied into the private bucket',
+  registers: [registry],
+});
+export const waVoiceRecordingsDeleted = new Counter({
+  name: 'wa_voice_recordings_deleted_total',
+  help: 'Call recordings deleted from the private bucket on schedule',
+  registers: [registry],
+});
+
 /** EC-19b — distinct inbound wa_id with no users.phone_e164 match (count only). */
 export const whatsappInboundUnmatchedSenders = new Gauge({
   name: 'whatsapp_inbound_unmatched_senders',

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID } from 'class-validator';
 
 import { RequiresAdminRole } from '../auth/admin-role.decorator';
@@ -165,6 +165,17 @@ export class WhatsAppLeadsController {
   @Get(':id')
   one(@Param('id') id: string) {
     return this.inboundAdmin.getLead(id);
+  }
+
+  @Get(':id/voice-calls/:callId/recording')
+  async recording(
+    @Param('id') id: string,
+    @Param('callId') callId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<StreamableFile> {
+    const actor = await this.users.getOrCreate(user);
+    const opened = await this.inboundAdmin.openVoiceRecording(id, callId, actor.id);
+    return new StreamableFile(opened.stream as never, { type: opened.contentType });
   }
 
   @Post(':id/assign')

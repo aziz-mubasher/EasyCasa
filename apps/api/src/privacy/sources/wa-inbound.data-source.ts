@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 
 import { DRIZZLE } from '../../db/db.module';
 import type { Db } from '../../db/drizzle';
 import { users, waCallRequests, waContacts, waInboundMessages, waIntakeLeads, waThreadNotes, waThreadOutbound } from '../../db/schema';
 import { toWaId } from '../../whatsapp/phone';
+import { VoiceCallsService } from '../../whatsapp/voice/voice-calls.service';
 import type {
   CollectedData,
   ErasureOutcome,
@@ -19,7 +20,10 @@ import type {
 export class WaInboundDataSource implements PersonalDataSource {
   readonly source = 'wa_inbound_messages';
 
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    @Optional() private readonly voiceCalls?: VoiceCallsService,
+  ) {}
 
   private async waIdForSubject(subjectId: string): Promise<string | null> {
     const rows = await this.db
@@ -39,6 +43,8 @@ export class WaInboundDataSource implements PersonalDataSource {
         providerMessageId: waInboundMessages.providerMessageId,
         messageType: waInboundMessages.messageType,
         body: waInboundMessages.body,
+        modality: waInboundMessages.modality,
+        transcript: waInboundMessages.transcript,
         contactName: waInboundMessages.contactName,
         receivedAt: waInboundMessages.receivedAt,
         autoRepliedAt: waInboundMessages.autoRepliedAt,
@@ -73,6 +79,7 @@ export class WaInboundDataSource implements PersonalDataSource {
           .where(eq(waCallRequests.leadId, leads[0]!.id))
           .orderBy(waCallRequests.createdAt)
       : [];
+    const voiceCalls = this.voiceCalls ? await this.voiceCalls.listForWaId(waId) : [];
 
     return {
       source: this.source,
@@ -82,6 +89,8 @@ export class WaInboundDataSource implements PersonalDataSource {
           provider_message_id: r.providerMessageId,
           message_type: r.messageType,
           body: r.body,
+          modality: r.modality ?? null,
+          transcript: r.transcript ?? null,
           contact_name: r.contactName,
           received_at: r.receivedAt.toISOString(),
           auto_replied_at: r.autoRepliedAt?.toISOString() ?? null,
@@ -111,6 +120,16 @@ export class WaInboundDataSource implements PersonalDataSource {
           status: r.status,
           customer_preference: r.customerPreference,
           call_language: r.callLanguage,
+        })),
+        ...voiceCalls.map((r) => ({
+          direction: 'voice_call',
+          id: r.id,
+          conversation_id: r.conversationId,
+          language: r.language,
+          summary: r.summary,
+          transcript: r.transcript,
+          collected: r.collected,
+          recording_object_key: r.recordingObjectKey,
         })),
       ],
     };
@@ -145,6 +164,10 @@ export class WaInboundDataSource implements PersonalDataSource {
       .delete(waIntakeLeads)
       .where(eq(waIntakeLeads.waId, waId))
       .returning({ id: waIntakeLeads.id });
+    const voice = this.voiceCalls
+      ? await this.voiceCalls.eraseForWaId(waId)
+      : { erased: 0, elevenLabs: [] as boolean[] };
+    const eleven = voice.elevenLabs;
     return {
       source: this.source,
       erased:
@@ -153,8 +176,12 @@ export class WaInboundDataSource implements PersonalDataSource {
         deletedNotes.length +
         deletedContacts.length +
         deletedCalls.length +
-        deletedLeads.length,
+        deletedLeads.length +
+        voice.erased,
       retainedUnderLegalHold: 0,
+      note: eleven.length
+        ? `elevenlabs delete ${eleven.map((ok) => (ok ? 'ok' : 'failed')).join(',')}`
+        : undefined,
     };
   }
 }

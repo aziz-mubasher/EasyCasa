@@ -36,6 +36,9 @@ export type ParsedInboundMessage = {
   windowExpiresAt: Date;
   /** Interactive list/button reply id (journey). */
   interactiveReplyId: string | null;
+  /** True only for a recorded voice note (`audio.voice`). Audio files stay false. */
+  audioVoice: boolean;
+  providerMediaId: string | null;
 };
 
 /**
@@ -71,6 +74,8 @@ export class WhatsAppInboundService {
           contactName: msg.contactName,
           receivedAt: msg.receivedAt,
           windowExpiresAt: msg.windowExpiresAt,
+          audioVoice: msg.audioVoice,
+          providerMediaId: msg.providerMediaId,
         })
         .onConflictDoNothing()
         .returning({ id: waInboundMessages.id });
@@ -207,7 +212,7 @@ export function extractInboundMessages(payload: unknown): ParsedInboundMessage[]
             type?: string;
             text?: { body?: string };
             image?: { caption?: string; id?: string; mime_type?: string };
-            audio?: { id?: string; mime_type?: string };
+            audio?: { id?: string; mime_type?: string; voice?: boolean };
             video?: { caption?: string; id?: string; mime_type?: string };
             document?: { caption?: string; filename?: string; id?: string; mime_type?: string };
             location?: { latitude?: number; longitude?: number; name?: string; address?: string };
@@ -257,6 +262,8 @@ export function extractInboundMessages(payload: unknown): ParsedInboundMessage[]
           receivedAt,
           windowExpiresAt,
           interactiveReplyId,
+          audioVoice: messageType === 'audio' && message.audio?.voice === true,
+          providerMediaId: messageType === 'audio' ? message.audio?.id?.trim() || null : null,
         });
       }
     }

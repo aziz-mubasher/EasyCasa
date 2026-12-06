@@ -648,6 +648,15 @@ export const waInboundMessages = pgTable(
     autoRepliedAt: timestamp('auto_replied_at', { withTimezone: true }),
     forwardedAt: timestamp('forwarded_at', { withTimezone: true }),
     forwardError: text('forward_error'),
+    /** EC-WA-VOICE-1. `voice` after a voice note is transcribed. The audio is not stored. */
+    modality: text('modality'),
+    transcript: text('transcript'),
+    sttLanguage: text('stt_language'),
+    durationS: integer('duration_s'),
+    audioDiscardedAt: timestamp('audio_discarded_at', { withTimezone: true }),
+    sttFailed: boolean('stt_failed').notNull().default(false),
+    audioVoice: boolean('audio_voice'),
+    providerMediaId: text('provider_media_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -721,6 +730,11 @@ export const waContacts = pgTable(
     consultantRepliedAt: timestamp('consultant_replied_at', { withTimezone: true }),
     /** EC-WA-INTAKE-1 in-progress script. Null when intake is off or finished. */
     intakeState: jsonb('intake_state'),
+    /** EC-WA-VOICE-1 — first voice disclosure and the text-only notice, each once per 24h. */
+    voiceDisclosureAt: timestamp('voice_disclosure_at', { withTimezone: true }),
+    voiceLangNoticeAt: timestamp('voice_lang_notice_at', { withTimezone: true }),
+    /** Set after three voice-note failures in a row. The bot stops asking. */
+    voicePausedAt: timestamp('voice_paused_at', { withTimezone: true }),
     crmContactId: uuid('crm_contact_id'),
     matchedUserId: uuid('matched_user_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -856,6 +870,31 @@ export const waThreadNotes = pgTable(
   },
   (t) => ({
     waIdIdx: index('wa_thread_notes_wa_id_idx').on(t.waId, t.createdAt),
+  }),
+);
+
+/** EC-WA-VOICE-1 — WhatsApp call outcomes. Recordings are private objects, never a public URL. */
+export const waVoiceCalls = pgTable(
+  'wa_voice_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: text('conversation_id').notNull(),
+    waId: text('wa_id').notNull(),
+    leadId: uuid('lead_id'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    durationS: integer('duration_s').notNull().default(0),
+    language: text('language').notNull().default(''),
+    collected: jsonb('collected').notNull().default({}),
+    summary: text('summary').notNull().default(''),
+    transcript: text('transcript').notNull().default(''),
+    recordingObjectKey: text('recording_object_key'),
+    recordingRetainUntil: timestamp('recording_retain_until', { withTimezone: true }),
+    recordingDeletedAt: timestamp('recording_deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    conversationKey: uniqueIndex('wa_voice_calls_conversation_id_key').on(t.conversationId),
+    waIdx: index('wa_voice_calls_wa_idx').on(t.waId, t.startedAt),
   }),
 );
 
@@ -1834,7 +1873,7 @@ export const schema = {
   properties, documentAssets, serviceCatalogItems, servicePackages, packageItems,
   serviceOrders, serviceOrderLines, mandates,
   professionals, credentials, serviceTasks, assignments, credentialPolicies, serviceDemandLog,
-  authorityAuditLog, phoneOtpChallenges, whatsappMessages, waContacts, waIntakeLeads, waCallRequests, waAlertRoster, waAlertSent, waAlertAudit, waCannedReplies,
+  authorityAuditLog, phoneOtpChallenges, whatsappMessages, waContacts, waIntakeLeads, waCallRequests, waVoiceCalls, waAlertRoster, waAlertSent, waAlertAudit, waCannedReplies,
   waThreadNotes, adminAuditLog,
   dsarAdminRequests, listingReports, identityReviewRequests,
   leases, kycCases,
