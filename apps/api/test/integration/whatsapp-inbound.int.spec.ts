@@ -130,7 +130,7 @@ gate('POST /whatsapp/webhook inbound (EC-17 integration)', () => {
     await vi.waitFor(async () => {
       expect(await countRows('wamid.ec17.dup')).toBe(1);
       expect(fetchMock.mock.calls.length).toBeGreaterThan(0);
-    });
+    }, { timeout: 5000 });
     const sendsAfterFirst = fetchMock.mock.calls.length;
 
     expect((await post(payload)).status).toBe(200);

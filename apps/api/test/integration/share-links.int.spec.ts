@@ -48,6 +48,8 @@ gate('SmartLink share links (integration)', () => {
         yearBuilt: 1990,
         sizeSqm: 100,
         price: 250000,
+        energyClass: 'G',
+        energyPerformanceKwhM2Y: 180,
       });
     expect(createListing.status).toBe(201);
     const listingId = createListing.body.id as string;
