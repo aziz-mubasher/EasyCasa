@@ -58,6 +58,7 @@ import { SellerInboxModule } from './seller-inbox/seller-inbox.module';
 import { EnquiryMessagingModule } from './enquiry-messaging/enquiry-messaging.module';
 import { SellerAnalyticsModule } from './seller-analytics/seller-analytics.module';
 import { CallbacksModule } from './callbacks/callbacks.module';
+import { FrontDeskModule } from './front-desk/front-desk.module';
 import { EcConsultModule } from './ec-consult/ec-consult.module';
 import { WebAnalyticsModule } from './web-analytics/web-analytics.module';
 import { SellerNudgesModule } from './nudges/seller-nudges.module';
@@ -107,6 +108,7 @@ const REQUIRED_STATIC = [
   WhatsAppModule,
   EcConsultModule,
   CallbacksModule,
+  FrontDeskModule,
   PhoneVerifyModule,
   ListingDraftsModule,
   OmiModule,

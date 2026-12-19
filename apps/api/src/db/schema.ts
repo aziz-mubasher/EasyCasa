@@ -1378,8 +1378,25 @@ export const crmContacts = crmPg.table('contacts', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  deskStage: text('desk_stage').notNull().default(''),
+  deskStageChangedAt: timestamp('desk_stage_changed_at', { withTimezone: true }),
+  deskStageChangedBy: text('desk_stage_changed_by').notNull().default(''),
+  deskOwner: text('desk_owner').notNull().default(''),
+  deskNextAction: text('desk_next_action').notNull().default(''),
+  deskNextActionDue: timestamp('desk_next_action_due', { withTimezone: true }),
+  deskFlags: text('desk_flags').array().notNull().default([]),
+  deskLostReason: text('desk_lost_reason').notNull().default(''),
+  deskWonType: text('desk_won_type').notNull().default(''),
+  deskSources: text('desk_sources').array().notNull().default([]),
+  deskLanguage: text('desk_language').notNull().default(''),
+  deskTopic: text('desk_topic').notNull().default(''),
+  deskLastAgent: text('desk_last_agent').notNull().default(''),
+  deskLabels: text('desk_labels').array().notNull().default([]),
+  deskMigrated: boolean('desk_migrated').notNull().default(false),
+  deskNotes: text('desk_notes').notNull().default(''),
 }, (t) => ({
   emailIdx: index('crm_contacts_email_idx').on(t.email),
+  deskStageIdx: index('crm_contacts_desk_stage_idx').on(t.deskStage),
 }));
 
 export const crmSeekerProfiles = crmPg.table('seeker_profiles', {

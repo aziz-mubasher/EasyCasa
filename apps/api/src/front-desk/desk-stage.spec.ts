@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+
+import { mapEasyCasaContact } from './desk-stage';
+
+describe('Easy Casa Front Desk mapping', () => {
+  it('maps a Legenda report to won', () => {
+    expect(mapEasyCasaContact({ legendaReport: true, consultBooked: true }).deskWonType).toBe('legenda_report');
+  });
+
+  it('maps an open callback to callback_booked', () => {
+    expect(mapEasyCasaContact({ callbackStatuses: ['requested'] }).deskStage).toBe('callback_booked');
+  });
+
+  it('maps a completed callback to human_spoke', () => {
+    expect(mapEasyCasaContact({ callbackStatuses: ['done'] }).deskStage).toBe('human_spoke');
+  });
+
+  it('maps recent activity to new', () => {
+    expect(mapEasyCasaContact({ updatedAt: new Date() }).deskStage).toBe('new');
+  });
+
+  it('hides a contact with no activity for more than 90 days', () => {
+    const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000);
+    const mapped = mapEasyCasaContact({ updatedAt: old, createdAt: old });
+    expect(mapped.hidden).toBe(true);
+    expect(mapped.deskStage).toBe('');
+  });
+});
