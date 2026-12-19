@@ -13,12 +13,12 @@ export class CallbacksWebhookController {
   @Public()
   @Post('webhook')
   @HttpCode(200)
-  async receive(
+  receive(
     @Req() req: RawBodyRequest<Request>,
     @Headers('elevenlabs-signature') signature?: string,
   ) {
     const raw = req.rawBody;
     const body = raw && Buffer.isBuffer(raw) ? raw.toString('utf8') : '';
-    return this.callbacks.ingest(body, signature);
+    return this.callbacks.acceptWebhook(body, signature);
   }
 }

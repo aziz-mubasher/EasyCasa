@@ -163,6 +163,23 @@ describe('voice callback intake', () => {
     expect(JSON.stringify(store.calls[0])).not.toContain('SECRET TRANSCRIPT');
   });
 
+  it('accepts a verified webhook before processing finishes, and a replay stays idempotent', async () => {
+    const { svc, store } = harness();
+    const raw = JSON.stringify(payload());
+    const sig = signElevenLabs(raw, SECRET, Math.floor(Date.now() / 1000));
+    const accepted = svc.acceptWebhook(raw, sig);
+    expect(accepted).toEqual({ ok: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(store.calls).toHaveLength(1);
+    const again = svc.acceptWebhook(raw, sig);
+    expect(again).toEqual({ ok: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(store.calls).toHaveLength(1);
+    expect(JSON.stringify(store.calls[0])).not.toContain('SECRET TRANSCRIPT');
+  });
+
   it('rejects an unsigned or tampered body', async () => {
     const { svc, store } = harness();
     const raw = JSON.stringify(payload());
