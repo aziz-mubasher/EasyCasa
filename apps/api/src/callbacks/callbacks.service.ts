@@ -58,12 +58,14 @@ export class CallbacksService {
   }
 
   mappedNumbers(): string[] {
-    const raw = this.config.VOICE_CALLBACK_NUMBERS || EASY_CASA_VOICE_E164;
-    return raw
+    const raw = this.config.VOICE_CALLBACK_NUMBERS || `${EASY_CASA_VOICE_E164},+390308995528`;
+    const numbers = raw
       .split(',')
       .map((n) => n.trim())
       .filter(Boolean)
       .map((n) => (n.startsWith('+') ? n : `+${n.replace(/\D/g, '')}`));
+    if (!numbers.includes('+390308995528')) numbers.push('+390308995528');
+    return numbers;
   }
 
   async ingest(rawBody: string, signature: string | undefined, now = new Date()): Promise<IngestResult> {

@@ -49,7 +49,7 @@ default, for the Team queue only, to Monday–Friday 09:00–18:00 until AZM nam
 
 ElevenLabs header `ElevenLabs-Signature: t=<unix>,v0=<hex>`, HMAC-SHA256 over
 `timestamp.rawBody`, tolerance 30 minutes. Idempotent on `conversation_id`.
-Audio events are ignored. Only numbers in `VOICE_CALLBACK_NUMBERS` are stored.
+Audio events are ignored. Only numbers in `VOICE_CALLBACK_NUMBERS` are stored: WhatsApp `+393793306605` and DIDWW `+390308995528`.
 JSON body limit on this route only is 5 MB. Other routes stay at 100 KB.
 The handler verifies the signature, returns 200, and processes after the response.
 

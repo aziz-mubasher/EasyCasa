@@ -97,7 +97,7 @@ Whenever you add a variable in code, add it here and to `.env.example`.
 | ELEVENLABS_KB_READ_KEY | api | Read-only ConvAI key for KB docs `u3uED8EeEjWCpdXZK05z` + `Rjd2JDRoArsWMHvcQn4T`. |
 | GOOGLE_GENERATIVE_AI_KEY | api | Gemini API for EC Consult text model (when dry-run off). |
 | EC_CONSULT_GEMINI_MODEL | api | Default `gemini-2.0-flash` (align with voice stack at go-live). |
-| VOICE_CALLBACK_NUMBERS | api | Comma-separated E.164 numbers the intake accepts. Default `+393793306605`. Any other called number is logged and ignored. |
+| VOICE_CALLBACK_NUMBERS | api | Comma-separated E.164 numbers the intake accepts. Default `+393793306605,+390308995528` (WhatsApp 6605 and DIDWW 030 899 5528). Any other called number is logged and ignored. |
 | WHATSAPP_CALLBACK_ACK_TEMPLATE / WHATSAPP_CALLBACK_CONFIRM_TEMPLATE / WHATSAPP_CALLBACK_OWNER_TEMPLATE | api | Utility template names. Empty → caller gets one session-text attempt (Meta’s 24h window opens on an inbound message, not on a call); owner alert falls back to email. |
 | PHONE_OTP_PEPPER | api | SHA-256 pepper for OTP hashes (min 16 chars). |
 | ANTHROPIC_API_KEY | api | K EC 7.3 — Claude Messages API for `#whatsapp` drafts + inbound simple-English translate. Empty → feature off (503). **Never auto-sends.** Not a Nest boot secret. |
