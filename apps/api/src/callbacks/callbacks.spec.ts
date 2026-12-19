@@ -200,6 +200,20 @@ describe('voice callback intake', () => {
     expect(store.calls).toHaveLength(0);
   });
 
+  it('stores a DIDWW 030 call on the Easy Casa line', async () => {
+    const { svc, store, contacts } = harness();
+    const raw = JSON.stringify(payload({
+      conversation_id: 'conv-030',
+      metadata: { call_duration_secs: 40, phone_call: { agent_number: '+390308995528', external_number: '+393331112233' } },
+    }));
+    const sig = signElevenLabs(raw, SECRET, Math.floor(Date.now() / 1000));
+    const result = await svc.ingest(raw, sig);
+    expect(result.ignored).toBeUndefined();
+    expect(store.calls).toHaveLength(1);
+    expect(store.calls[0].calledNumber).toBe('+390308995528');
+    expect(contacts).toHaveLength(1);
+  });
+
   it('sets each of the 11 languages and does not overwrite an existing contact language', async () => {
     const { svc, contacts } = harness();
     contacts.push({

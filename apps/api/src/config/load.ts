@@ -167,7 +167,7 @@ const Schema = z
     EC_CONSULT_GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
     GOOGLE_GENERATIVE_AI_KEY: z.string().default(''),
     /** Comma-separated E.164 numbers this intake accepts. Others are logged and ignored. */
-    VOICE_CALLBACK_NUMBERS: z.string().default('+393793306605'),
+    VOICE_CALLBACK_NUMBERS: z.string().default('+393793306605,+390308995528'),
     /** Empty → session text (24h window only). A call does not open that window. */
     WHATSAPP_CALLBACK_ACK_TEMPLATE: z.string().default(''),
     WHATSAPP_CALLBACK_CONFIRM_TEMPLATE: z.string().default(''),
