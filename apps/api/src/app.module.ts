@@ -57,6 +57,7 @@ import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { CallRequestsModule } from './call-requests/call-requests.module';
 import { CrmModule } from './crm/crm.module';
+import { FrontDeskModule } from './front-desk/front-desk.module';
 import { CallbacksModule } from './callbacks/callbacks.module';
 import { EcConsultModule } from './ec-consult/ec-consult.module';
 import { WebAnalyticsModule } from './web-analytics/web-analytics.module';
@@ -141,6 +142,7 @@ import { RedisHealthIndicator } from './health/redis.health';
     CrmModule,
     WebAnalyticsModule,
     CallbacksModule,
+    FrontDeskModule,
   ],
   controllers: [HealthController, ReadinessController, VersionController],
   providers: [
