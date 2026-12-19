@@ -67,17 +67,7 @@ export class CallbacksService {
   }
 
   async ingest(rawBody: string, signature: string | undefined, now = new Date()): Promise<IngestResult> {
-    const secret = this.config.ELEVENLABS_WEBHOOK_SECRET.trim();
-    if (!verifyElevenLabsSignature(rawBody, signature, secret, now.getTime())) {
-      throw new ForbiddenException('invalid webhook signature');
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(rawBody);
-    } catch {
-      throw new BadRequestException('invalid json');
-    }
-    const parsed = parseVoiceEvent(body);
+    const parsed = this.readVerifiedEvent(rawBody, signature, now);
     if (parsed.kind === 'ignore') {
       this.log.log(`voice webhook ignored (${parsed.reason})`);
       return { ok: true, ignored: true };
@@ -88,6 +78,44 @@ export class CallbacksService {
       return { ok: true, ignored: true };
     }
     return this.applyCall(parsed.call, now);
+  }
+
+  /**
+   * Verify HMAC on the raw body, then return 200 and process after the response.
+   * Retries resend the same conversation_id; applyCall is already idempotent.
+   */
+  acceptWebhook(rawBody: string, signature: string | undefined, now = new Date()): IngestResult {
+    const parsed = this.readVerifiedEvent(rawBody, signature, now);
+    if (parsed.kind === 'ignore') {
+      this.log.log(`voice webhook ignored (${parsed.reason})`);
+      return { ok: true, ignored: true };
+    }
+    const called = parsed.call.calledNumber;
+    if (!called || !this.mappedNumbers().includes(called)) {
+      this.log.log(`voice webhook ignored number ${called ?? 'missing'}`);
+      return { ok: true, ignored: true };
+    }
+    const call = parsed.call;
+    setImmediate(() => {
+      void this.applyCall(call, now).catch((err) => {
+        this.log.warn(`voice webhook process failed: ${String(err)}`);
+      });
+    });
+    return { ok: true };
+  }
+
+  private readVerifiedEvent(rawBody: string, signature: string | undefined, now: Date) {
+    const secret = this.config.ELEVENLABS_WEBHOOK_SECRET.trim();
+    if (!verifyElevenLabsSignature(rawBody, signature, secret, now.getTime())) {
+      throw new ForbiddenException('invalid webhook signature');
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      throw new BadRequestException('invalid json');
+    }
+    return parseVoiceEvent(body);
   }
 
   async applyCall(call: ParsedVoiceCall, now = new Date()): Promise<IngestResult> {
