@@ -47,7 +47,9 @@ export type CrmContactSource =
   | 'whatsapp'
   | 'aste'
   | 'call_request'
-  | 'whatsapp_voice';
+  | 'whatsapp_voice'
+  | 'whatsapp_text'
+  | 'front_desk';
 
 /** Operator-facing labels for `#crm` source badges. */
 export function crmSourceLabel(source: CrmContactSource | string): string {
@@ -58,6 +60,10 @@ export function crmSourceLabel(source: CrmContactSource | string): string {
       return 'Call request';
     case 'whatsapp_voice':
       return 'WhatsApp voice';
+    case 'whatsapp_text':
+      return 'WhatsApp text';
+    case 'front_desk':
+      return 'Front Desk';
     case 'whatsapp':
       return 'WhatsApp';
     case 'enquiry':

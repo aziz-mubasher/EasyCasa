@@ -58,6 +58,7 @@ import { ObservabilityModule } from './observability/observability.module';
 import { CallRequestsModule } from './call-requests/call-requests.module';
 import { CrmModule } from './crm/crm.module';
 import { CallbacksModule } from './callbacks/callbacks.module';
+import { DeskLeadsModule } from './desk-leads/desk-leads.module';
 import { EcConsultModule } from './ec-consult/ec-consult.module';
 import { WebAnalyticsModule } from './web-analytics/web-analytics.module';
 import { HealthIndicatorRegistry } from './health/health-indicator.registry';
@@ -141,6 +142,7 @@ import { RedisHealthIndicator } from './health/redis.health';
     CrmModule,
     WebAnalyticsModule,
     CallbacksModule,
+    DeskLeadsModule,
   ],
   controllers: [HealthController, ReadinessController, VersionController],
   providers: [

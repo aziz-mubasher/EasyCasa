@@ -66,7 +66,7 @@ Whenever you add a variable in code, add it here and to `.env.example`.
 | WHATSAPP_PUBLIC_SITE_URL | api | K EC 7.4 session CTA for leftover `open_listings` taps (default `https://easycasaita.com`). Easy Legenda uses `https://legenda.easycasaita.com`. Not a secret. |
 | WHATSAPP_BUSINESS_NUMBER | api | Optional E.164 display on the Hub Connection tab. Empty hides it. **Never** the Banks4All number. |
 | ELEVENLABS_WEBHOOK_SECRET | api | EC-CALLBACKS-1 HMAC for `POST /voice/callbacks/webhook`. Empty rejects every delivery. Header `ElevenLabs-Signature`, 30-minute tolerance. |
-| DESK_TO_EASYCASA_SECRET | api | HMAC for `Authorization: Bearer` on `/api/desk/voice-callbacks`. Empty rejects every desk call. A different value from any other line. |
+| DESK_TO_EASYCASA_SECRET | api | HMAC for `Authorization: Bearer` on `/api/desk/voice-callbacks` and `/api/desk/leads`. Empty rejects every desk call. A different value from any other line. |
 | ELEVENLABS_API_KEY | api | ElevenLabs `xi-api-key`. Superadmin Listen streams the recording and does not store it. The same key loads `#whatsapp/live` and sends the follow-up template on the live number. Empty disables both. |
 | ELEVENLABS_API_BASE_URL | api | Default `https://api.elevenlabs.io`. |
 | WA_VOICE_IN_ENABLED | api | Transcribe inbound WhatsApp voice notes (`audio.voice`) shorter than 30 seconds. Longer notes stay media and are not sent to ElevenLabs. Default `false`. |

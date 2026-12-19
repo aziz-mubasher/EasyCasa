@@ -35,6 +35,7 @@ NestJS + Drizzle over the Phase 1 Postgres schema. OpenAPI at `/docs`
 
 | POST | /media/presign | seller+ | Presigned MinIO upload URL |
 | POST | /media/confirm | seller+ | Record uploaded media |
+| GET/POST/PATCH | /desk/leads[...] | desk grant | Ayni Front Desk leads (`docs/front-desk.md`) |
 | GET | /admin/stats | admin | Listing counts by status |
 | POST | /admin/listings/:id/archive | admin | Archive a listing |
 

@@ -1375,11 +1375,28 @@ export const crmContacts = crmPg.table('contacts', {
   notesSummary: text('notes_summary'),
   /** FK → consent_records (purpose=marketing) for follow-up beyond Art. 6(1)(b). */
   marketingConsentId: uuid('marketing_consent_id'),
+  /** AYNI-FRONT-DESK-1 — E.164. wa_id is converted at the desk adapter. */
+  deskE164: text('desk_e164'),
+  deskStage: text('desk_stage'),
+  deskStageChangedAt: timestamp('desk_stage_changed_at', { withTimezone: true }),
+  deskOwnerId: text('desk_owner_id'),
+  deskOwnerName: text('desk_owner_name'),
+  deskNextAction: text('desk_next_action'),
+  deskNextActionDueAt: timestamp('desk_next_action_due_at', { withTimezone: true }),
+  deskNotes: text('desk_notes'),
+  deskLabels: text('desk_labels').array().notNull().default([]),
+  deskFlags: text('desk_flags').array().notNull().default([]),
+  deskLostReason: text('desk_lost_reason'),
+  deskWonType: text('desk_won_type'),
+  deskLanguage: text('desk_language'),
+  deskTopic: text('desk_topic'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 }, (t) => ({
   emailIdx: index('crm_contacts_email_idx').on(t.email),
+  deskStageIdx: index('crm_contacts_desk_stage_idx').on(t.deskStage),
+  deskE164Idx: index('crm_contacts_desk_e164_idx').on(t.deskE164),
 }));
 
 export const crmSeekerProfiles = crmPg.table('seeker_profiles', {

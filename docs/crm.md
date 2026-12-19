@@ -19,6 +19,8 @@ Native CRM inside the EasyCasa admin portal (`apps/admin`) + NestJS module (`app
 
 PostgreSQL schema `crm` — migration `migration/sql/0043_crm.sql`. Unified `contacts` + role profiles (`seeker_profiles`, `owner_profiles`, `b4a_referrals`, `partner_profiles`) + `activities`, `tasks`, `audit_log`.
 
+Ayni Front Desk stages live on `crm.contacts` (`desk_stage` and related columns, migration `0087_front_desk_leads.sql`). They are not the seeker pipeline. Desk routes: `docs/front-desk.md`.
+
 B4A columns on `crm.b4a_referrals` are **only**: `attestation_status`, `band_max_cents`, `attestation_expires_at`, `holder_initials` (+ sweep metadata). Sweep 404 → status `none` (“Nessuna attestazione”).
 
 ## API

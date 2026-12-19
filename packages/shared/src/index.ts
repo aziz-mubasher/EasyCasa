@@ -4,6 +4,7 @@ export * from './corporate-state';
 export * from './energy-advert';
 export * from './authority';
 export * from './crm';
+export * from './front-desk';
 export * from './call-booking';
 export * from './voice-callbacks';
 export * from './whatsapp-operator-templates';
