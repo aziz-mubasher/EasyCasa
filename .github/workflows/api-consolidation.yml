@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Install ffprobe
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Build shared (API imports @easycasa/shared from dist/)
         run: pnpm --filter @easycasa/shared build
       - name: No stray process.env
