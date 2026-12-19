@@ -125,7 +125,7 @@ gate('POST /whatsapp/webhook inbound (EC-17 integration)', () => {
 
   it('4. same provider_message_id twice → one row, one send', async () => {
     fetchMock.mockClear();
-    const payload = textPayload({ id: 'wamid.ec17.dup', body: 'dup' });
+    const payload = textPayload({ id: 'wamid.ec17.dup', from: '393377776666', body: 'dup' });
     expect((await post(payload)).status).toBe(200);
     await vi.waitFor(async () => {
       expect(await countRows('wamid.ec17.dup')).toBe(1);
