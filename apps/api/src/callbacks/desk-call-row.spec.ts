@@ -53,7 +53,7 @@ describe('030 backfill', () => {
       weekly: [],
       timeOff: [],
     });
-    let sends = 0;
+    const sends = 0;
     const detail = {
       conversation_id: 'conv-030',
       metadata: {
