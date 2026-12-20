@@ -94,7 +94,7 @@ async function bootOnce(): Promise<IntegrationContext> {
     .start();
 
   const minio: StartedTestContainer = await new GenericContainer(
-    'minio/minio:RELEASE.2024-12-18T13-15-44Z',
+    'pgsty/silo:RELEASE.2026-12-07T07-00-00Z',
   )
     .withEnvironment({
       MINIO_ROOT_USER: 'easycasa',
