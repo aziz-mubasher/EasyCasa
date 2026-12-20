@@ -502,6 +502,23 @@ export class CallbacksService {
     return { ok: true };
   }
 
+  /** Desk log: channel and our own called number. The caller number stays out. */
+  async deskCalls() {
+    const result = await this.store.listCalls(1, 200);
+    const callbacks = await this.store.listCallbacks();
+    const wanted = new Set(callbacks.map((c) => c.conversationId));
+    return result.items.map((c) => ({
+      id: c.id,
+      startedAt: c.createdAt,
+      language: c.language,
+      durationSeconds: c.durationSecs,
+      outcome: !c.callbackRequested ? (c.durationSecs < 5 ? 'Hung up' : 'Info only') : wanted.has(c.conversationId) ? 'Callback requested' : 'Info only',
+      calledNumber: c.calledNumber,
+      summaryTitle: c.title,
+      persona: '',
+    }));
+  }
+
   async calls(page: number) {
     const result = await this.store.listCalls(page, 25);
     const callbacks = await this.store.listCallbacks();

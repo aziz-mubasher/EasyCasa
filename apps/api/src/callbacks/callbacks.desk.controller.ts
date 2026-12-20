@@ -18,6 +18,7 @@ import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
 import { CallbacksService } from './callbacks.service';
 import { deskMayWrite, readDeskGrant, type DeskGrant } from './callbacks.desk-grant';
+import { deskCallRow } from './desk-call-row';
 import type { StoredProfile, StoredRoute } from './callbacks.types';
 
 @Controller('desk/voice-callbacks')
@@ -156,18 +157,10 @@ export class CallbacksDeskController {
   @Get('calls')
   async calls(@Headers('authorization') header?: string) {
     this.grant(header);
-    const page = await this.callbacks.calls(1);
+    const items = await this.callbacks.deskCalls();
     return {
       ok: true,
-      rows: page.items.map((item) => ({
-        id: item.id,
-        startedAt: item.at,
-        language: item.language,
-        durationSeconds: item.durationSecs,
-        outcome: item.outcome,
-        recordingStatus: 'none',
-        kind: 'ai',
-      })),
+      rows: items.map((item) => deskCallRow(item)),
     };
   }
 
