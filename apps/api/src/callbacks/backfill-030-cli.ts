@@ -2,6 +2,7 @@
  * Dry run by default. Prints counts only. --apply inserts, and only after AZM's go.
  * Never prints a caller number, a key, or a conversation id.
  */
+import { apiConfig } from '../config';
 import { getDb } from '../db/drizzle';
 import { DrizzleCallbacksStore } from './callbacks.drizzle';
 import {
@@ -14,13 +15,13 @@ import {
 const apply = process.argv.includes('--apply');
 
 function apiKey(): string {
-  return String(process.env.ELEVENLABS_API_KEY || '').trim();
+  return String(apiConfig.ELEVENLABS_API_KEY || '').trim();
 }
 
 async function eleven(path: string): Promise<unknown> {
   const key = apiKey();
   if (!key) throw new Error('ELEVENLABS_API_KEY is empty');
-  const base = String(process.env.ELEVENLABS_API_BASE_URL || 'https://api.elevenlabs.io').replace(/\/$/, '');
+  const base = String(apiConfig.ELEVENLABS_API_BASE_URL || 'https://api.elevenlabs.io').replace(/\/$/, '');
   const res = await fetch(`${base}${path}`, { headers: { 'xi-api-key': key } });
   if (!res.ok) throw new Error(`elevenlabs ${res.status}`);
   return res.json();
