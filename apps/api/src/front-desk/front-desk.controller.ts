@@ -40,10 +40,20 @@ export class FrontDeskController {
   @Get('leads')
   async list(
     @Headers('authorization') header: string | undefined,
-    @Query('q') q?: string,
     @Query('translated') translated?: string,
   ) {
-    return this.send(await this.frontDesk.list(this.grant(header), { q, translated }));
+    return this.send(await this.frontDesk.list(this.grant(header), { translated }));
+  }
+
+  @Post('leads/search')
+  async search(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.frontDesk.list(this.grant(header), {
+      q: String(body?.q || ''),
+      translated: String(body?.translated || ''),
+    }));
   }
 
   @Patch('leads/:id')
