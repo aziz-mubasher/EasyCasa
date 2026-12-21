@@ -848,6 +848,7 @@ export class EasyCasaAdminApi {
       notesSummary: string | null;
       source: string;
       locale?: string;
+      deskStage?: string;
     };
     seeker: {
       stage: string;
@@ -876,6 +877,14 @@ export class EasyCasaAdminApi {
     return this.request(`/admin/crm/contacts/${encodeURIComponent(id)}`, z.unknown()) as ReturnType<
       EasyCasaAdminApi['crmGetContact']
     >;
+  }
+
+  crmReturnFrontDesk(id: string, reason: string): Promise<unknown> {
+    return this.request(
+      `/admin/crm/contacts/${encodeURIComponent(id)}/front-desk-return`,
+      z.unknown(),
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
   }
 
   crmAddActivity(

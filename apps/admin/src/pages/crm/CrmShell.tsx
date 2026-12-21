@@ -29,7 +29,11 @@ function tabFromHash(): CrmView {
 
 export function CrmShell() {
   const [tab, setTab] = useState<CrmView>(tabFromHash);
-  const [contactId, setContactId] = useState<string | null>(null);
+  const [contactId, setContactId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const match = window.location.hash.match(/^#crm\/contacts\/([0-9a-f-]{36})$/i);
+    return match?.[1] ?? null;
+  });
 
   function goTab(next: CrmView) {
     setTab(next);

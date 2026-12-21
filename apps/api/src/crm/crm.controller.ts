@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   UseGuards,
+  HttpException,
 } from '@nestjs/common';
 import { crmRolesFromRoles, type CrmRole, type CrmRoleKind } from '@easycasa/shared';
 
@@ -21,6 +22,7 @@ import {
   RequiresCrmRole,
 } from './crm-role.decorator';
 import { CrmRoleGuard } from './crm-role.guard';
+import { FrontDeskService } from '../front-desk/front-desk.service';
 import { CrmService } from './crm.service';
 import {
   AttachCrmRoleDto,
@@ -40,6 +42,7 @@ export class CrmController {
   constructor(
     private readonly crm: CrmService,
     private readonly users: UsersService,
+    private readonly frontDesk: FrontDeskService,
   ) {}
 
   private roles(user: AuthUser): CrmRole[] {
@@ -141,6 +144,20 @@ export class CrmController {
       id,
       page ? Number(page) : 1,
     );
+  }
+
+  @Post('contacts/:id/front-desk-return')
+  @RequiresCrmRole(...CRM_WRITE_ROLES)
+  async returnFrontDesk(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: { reason?: string },
+  ) {
+    const result = await this.frontDesk.returnToDesk(id, body?.reason, {
+      portalUserId: await this.actorId(user),
+    });
+    if (result.status >= 400) throw new HttpException(result.body, result.status);
+    return result.body;
   }
 
   @Post('contacts/:id/activities')

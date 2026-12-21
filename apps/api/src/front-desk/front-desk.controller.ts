@@ -74,4 +74,31 @@ export class FrontDeskController {
   async humanSpoke(@Headers('authorization') header: string | undefined, @Body() body: Record<string, unknown>) {
     return this.send(await this.frontDesk.humanSpoke(this.grant(header), body || {}));
   }
+
+  @Get('handoff-owners')
+  async handoffOwners(@Headers('authorization') header: string | undefined) {
+    return this.send(await this.frontDesk.handoffOwners(this.grant(header)));
+  }
+
+  @Post('leads/:id/handoff')
+  async handoff(
+    @Headers('authorization') header: string | undefined,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.frontDesk.handoff(this.grant(header), id, body || {}));
+  }
+
+  @Post('leads/:id/return')
+  async returnLead(
+    @Headers('authorization') header: string | undefined,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    const grant = this.grant(header);
+    return this.send(await this.frontDesk.returnToDesk(id, body?.reason, {
+      deskAdmin: grant.role === 'admin',
+      deskId: grant.id,
+    }));
+  }
 }

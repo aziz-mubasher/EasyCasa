@@ -60,6 +60,8 @@ export interface CrmContact {
   tags: string[];
   notesSummary: string | null;
   marketingConsentId: string | null;
+  deskStage?: string;
+  deskHandedTo?: string;
   createdAt: string;
   updatedAt: string;
 }
