@@ -7,6 +7,13 @@ describe('Easy Casa Front Desk mapping', () => {
     expect(mapEasyCasaContact({ legendaReport: true, consultBooked: true }).deskWonType).toBe('legenda_report');
   });
 
+  it('maps a booked consult to won when the flag is passed', async () => {
+    const { consultBooked } = await import('./desk-stage');
+    expect(consultBooked(true)).toBe(true);
+    expect(consultBooked(false)).toBe(false);
+    expect(mapEasyCasaContact({ consultBooked: consultBooked(true) }).deskWonType).toBe('consult_booked');
+  });
+
   it('maps an open callback to callback_booked', () => {
     expect(mapEasyCasaContact({ callbackStatuses: ['requested'] }).deskStage).toBe('callback_booked');
   });

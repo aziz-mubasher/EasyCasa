@@ -49,6 +49,16 @@ export type EasyCasaMapped = {
   rule: number;
 };
 
+/**
+ * A booked consult is an exit. Easy Casa has no consult-booking record yet:
+ * callback bookings, confirmed callbacks and ec_consult.contact_state are empty,
+ * and no other table stores that event. The list passes this flag so the rule
+ * can fire as soon as a source exists. It does not invent one.
+ */
+export function consultBooked(flag: boolean | undefined): boolean {
+  return flag === true;
+}
+
 /** First matching v3 rule wins. Does not write. */
 export function mapEasyCasaContact(input: EasyCasaMapInput): EasyCasaMapped {
   if (input.legendaReport) {

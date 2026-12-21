@@ -12,7 +12,7 @@ import {
   waIntakeLeads,
 } from '../db/schema';
 import type { DeskGrant } from '../callbacks/callbacks.desk-grant';
-import { isDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
+import { consultBooked, isDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
 
 function grantOk(grant: DeskGrant | null): grant is DeskGrant {
   return Boolean(grant && grant.line === 'easycasa' && (grant.role === 'admin' || grant.role === 'agent'));
@@ -74,6 +74,7 @@ export class FrontDeskService {
     for (const contact of contacts) {
       const mapped = mapEasyCasaContact({
         legendaReport: Boolean(contact.userId && legendaUsers.has(contact.userId)),
+        consultBooked: consultBooked(false),
         callbackStatuses: callbacksByContact.get(contact.id) || [],
         translated: translated.has(suffix(contact.phone)),
         updatedAt: contact.updatedAt,
