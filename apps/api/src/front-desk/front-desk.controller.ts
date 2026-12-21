@@ -8,13 +8,16 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 
 import { Public } from '../auth/public.decorator';
 import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
 import { readDeskGrant, type DeskGrant } from '../callbacks/callbacks.desk-grant';
+import { DeskConversationsService } from './desk-conversations.service';
 import { FrontDeskService } from './front-desk.service';
 
 @Controller('desk/front-desk')
@@ -22,6 +25,7 @@ import { FrontDeskService } from './front-desk.service';
 export class FrontDeskController {
   constructor(
     private readonly frontDesk: FrontDeskService,
+    private readonly conversations: DeskConversationsService,
     @InjectConfig() private readonly config: ApiConfig,
   ) {}
 
@@ -100,5 +104,46 @@ export class FrontDeskController {
       deskAdmin: grant.role === 'admin',
       deskId: grant.id,
     }));
+  }
+
+  @Post('conversations')
+  async conversationsList(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.conversations.list(this.grant(header), String(body?.lead_id || '')));
+  }
+
+  @Post('transcript')
+  async transcript(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.conversations.transcript(this.grant(header), body || {}));
+  }
+
+  @Post('call-log')
+  async callLog(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.conversations.callLog(this.grant(header), body || {}));
+  }
+
+  @Post('audio')
+  async audio(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+    @Res() res: Response,
+  ) {
+    const result = await this.conversations.audio(this.grant(header), String(body?.conversation_id || ''));
+    if (result.audio) {
+      res.status(200);
+      res.setHeader('Content-Type', result.contentType || 'audio/mpeg');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.send(result.audio);
+      return;
+    }
+    res.status(result.status).json(result.body);
   }
 }
