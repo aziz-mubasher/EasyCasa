@@ -11,9 +11,11 @@ import {
   crmOwnerProfiles,
   crmSeekerProfiles,
   users,
+  voiceCalls,
   waIntakeLeads,
 } from '../db/schema';
 import type { DeskGrant } from '../callbacks/callbacks.desk-grant';
+import { formatPhone, languageLogText, preferredLanguage, toE164, usableLanguage } from './desk-contact';
 import { automaticStageLocked, handoffNoteText, missingHandoff } from './desk-handoff';
 import { consultBooked, frontDeskVisible, isDeskStage, isExitStage, isFrontDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
 
@@ -21,10 +23,22 @@ function grantOk(grant: DeskGrant | null): grant is DeskGrant {
   return Boolean(grant && grant.line === 'easycasa' && (grant.role === 'admin' || grant.role === 'agent'));
 }
 
-function maskPhone(phone: string | null | undefined): string {
-  const raw = suffix(phone);
-  if (raw.length < 4) return '';
-  return `${'*'.repeat(Math.max(0, raw.length - 4))}${raw.slice(-4)}`;
+type LangHit = { callbackLanguage: string; callLanguage: string; callbackAt: number; callAt: number };
+
+function rememberLanguage(map: Map<string, LangHit>, key: string, field: 'callback' | 'call', value: unknown, at: Date | null | undefined) {
+  const lang = usableLanguage(value);
+  if (!key || !lang) return;
+  const current = map.get(key) || { callbackLanguage: '', callLanguage: '', callbackAt: 0, callAt: 0 };
+  const stamp = at ? at.getTime() : 0;
+  if (field === 'callback' && stamp >= current.callbackAt) {
+    current.callbackLanguage = lang;
+    current.callbackAt = stamp;
+  }
+  if (field === 'call' && stamp >= current.callAt) {
+    current.callLanguage = lang;
+    current.callAt = stamp;
+  }
+  map.set(key, current);
 }
 
 @Injectable()
@@ -37,7 +51,24 @@ export class FrontDeskService {
     const callbacks = await this.db.select({
       contactId: callbackRequests.contactId,
       status: callbackRequests.status,
+      callbackLanguage: callbackRequests.callbackLanguage,
+      updatedAt: callbackRequests.updatedAt,
+      createdAt: callbackRequests.createdAt,
     }).from(callbackRequests);
+    const calls = await this.db.select({
+      contactId: voiceCalls.contactId,
+      language: voiceCalls.language,
+      createdAt: voiceCalls.createdAt,
+    }).from(voiceCalls);
+    const langByContact = new Map<string, LangHit>();
+    for (const row of callbacks) {
+      if (!row.contactId) continue;
+      rememberLanguage(langByContact, row.contactId, 'callback', row.callbackLanguage, row.updatedAt || row.createdAt);
+    }
+    for (const row of calls) {
+      if (!row.contactId) continue;
+      rememberLanguage(langByContact, row.contactId, 'call', row.language, row.createdAt);
+    }
     const unlocks = await this.db.select({ userId: asteReportUnlocks.userId }).from(asteReportUnlocks);
     const seekers = await this.db.select({
       contactId: crmSeekerProfiles.contactId,
@@ -88,11 +119,18 @@ export class FrontDeskService {
       const hidden = stored ? false : mapped.hidden;
       const exit = isExitStage(stage);
       if (hidden) hiddenCount += 1;
+      const langs = langByContact.get(contact.id) || { callbackLanguage: '', callLanguage: '', callbackAt: 0, callAt: 0 };
+      const preferred = preferredLanguage({
+        deskLanguage: contact.deskLanguage,
+        callbackLanguage: langs.callbackLanguage,
+        callLanguage: langs.callLanguage,
+      });
       const row = {
         id: contact.id,
         line_id: 'easycasa',
         name: contact.fullName || '',
-        phone_masked: maskPhone(contact.phone),
+        phone_e164: toE164(contact.phone),
+        phone_display: formatPhone(contact.phone),
         source: contact.source || '',
         desk_stage: stage,
         desk_won_type: contact.deskWonType || mapped.deskWonType || '',
@@ -102,7 +140,8 @@ export class FrontDeskService {
         desk_next_action_due: contact.deskNextActionDue || null,
         desk_flags: contact.deskFlags || [],
         desk_labels: contact.deskLabels || [],
-        desk_language: contact.deskLanguage || contact.locale || '',
+        desk_language: preferred,
+        call_language: langs.callLanguage || '',
         desk_topic: contact.deskTopic || '',
         desk_last_agent: contact.deskLastAgent || '',
         desk_sources: contact.deskSources || [],
@@ -123,8 +162,10 @@ export class FrontDeskService {
       };
       if (!q && !frontDeskVisible(stage, hidden)) continue;
       if (q) {
-        const hay = `${row.name} ${row.phone_masked} ${row.source} ${row.desk_language}`.toLowerCase();
-        if (!hay.includes(q) && !String(contact.phone || '').includes(q)) continue;
+        const hay = `${row.name} ${row.phone_display} ${row.phone_e164} ${row.source} ${row.desk_language}`.toLowerCase();
+        const digits = q.replace(/\D/g, '');
+        const phoneHit = digits.length >= 4 && String(contact.phone || '').includes(digits);
+        if (!hay.includes(q) && !phoneHit) continue;
         if (hidden || exit || !isFrontDeskStage(stage)) {
           row.read_only = true;
           row.portal = 'Easy Casa';
@@ -168,10 +209,19 @@ export class FrontDeskService {
     if (body.desk_owner != null) patch.deskOwner = String(body.desk_owner);
     if (body.desk_next_action != null) patch.deskNextAction = String(body.desk_next_action);
     if (body.desk_notes != null) patch.deskNotes = String(body.desk_notes).slice(0, 1000);
-    if (body.desk_language != null) patch.deskLanguage = String(body.desk_language).slice(0, 40);
+    const previousLanguage = usableLanguage(contact.deskLanguage);
+    if (body.desk_language != null) patch.deskLanguage = usableLanguage(body.desk_language);
     if (body.desk_topic != null) patch.deskTopic = String(body.desk_topic).slice(0, 40);
     if (body.desk_lost_reason != null) patch.deskLostReason = lostReason;
     await this.db.update(crmContacts).set(patch).where(eq(crmContacts.id, id));
+    if (body.desk_language != null && usableLanguage(patch.deskLanguage) !== previousLanguage) {
+      await this.db.insert(crmActivities).values({
+        contactId: id,
+        type: 'note',
+        body: languageLogText(patch.deskLanguage),
+        actorAdminId: null,
+      });
+    }
     return { status: 200, body: { ok: true, id, desk_stage: nextStage } };
   }
 
@@ -263,6 +313,26 @@ export class FrontDeskService {
     }).deskStage;
   }
 
+  private async resolvedLanguage(contact: { id: string; deskLanguage?: string | null }): Promise<string> {
+    const stored = usableLanguage(contact.deskLanguage);
+    if (stored) return stored;
+    const callbacks = await this.db.select({
+      callbackLanguage: callbackRequests.callbackLanguage,
+      updatedAt: callbackRequests.updatedAt,
+    }).from(callbackRequests).where(eq(callbackRequests.contactId, contact.id));
+    const calls = await this.db.select({
+      language: voiceCalls.language,
+      createdAt: voiceCalls.createdAt,
+    }).from(voiceCalls).where(eq(voiceCalls.contactId, contact.id));
+    callbacks.sort((a, b) => (b.updatedAt?.getTime() || 0) - (a.updatedAt?.getTime() || 0));
+    calls.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+    return preferredLanguage({
+      deskLanguage: '',
+      callbackLanguage: callbacks.find((row) => usableLanguage(row.callbackLanguage))?.callbackLanguage,
+      callLanguage: calls.find((row) => usableLanguage(row.language))?.language,
+    });
+  }
+
   async handoffOwners(grant: DeskGrant | null) {
     if (!grantOk(grant)) return { status: 403, body: { ok: false, error: 'no-access' } };
     const rows = await this.db.select({
@@ -297,7 +367,9 @@ export class FrontDeskService {
     if (isExitStage(stage) || isExitStage(String(contact.deskStage || ''))) {
       return { status: 409, body: { ok: false, error: 'exit-locked' } };
     }
-    const language = body.desk_language == null ? contact.deskLanguage : String(body.desk_language).slice(0, 40);
+    const language = body.desk_language == null
+      ? await this.resolvedLanguage(contact)
+      : usableLanguage(body.desk_language);
     const topic = body.desk_topic == null ? contact.deskTopic : String(body.desk_topic).slice(0, 40);
     const missing = missingHandoff({ deskStage: stage, deskLanguage: language, deskTopic: topic }, body);
     if (missing.length) return { status: 400, body: { ok: false, error: 'handoff-blocked', missing } };
