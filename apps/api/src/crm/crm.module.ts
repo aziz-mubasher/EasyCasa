@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
+import { FrontDeskModule } from '../front-desk/front-desk.module';
 import { UsersModule } from '../users/users.module';
 import { CrmController } from './crm.controller';
 import { CrmHooksService } from './crm.hooks';
@@ -15,7 +16,7 @@ import { CRM_HOOKS, CRM_REPOSITORY } from './domain/ports';
 /** Global so enquiry/viewing modules can `@Optional() @Inject(CRM_HOOKS)` without cycles. */
 @Global()
 @Module({
-  imports: [UsersModule],
+  imports: [UsersModule, FrontDeskModule],
   controllers: [CrmController],
   providers: [
     CrmService,

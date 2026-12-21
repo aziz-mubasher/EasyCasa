@@ -71,6 +71,8 @@ function toContact(r: ContactRow): CrmContact {
     tags: r.tags ?? [],
     notesSummary: r.notesSummary,
     marketingConsentId: r.marketingConsentId ?? null,
+    deskStage: r.deskStage || '',
+    deskHandedTo: r.deskHandedTo || '',
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };

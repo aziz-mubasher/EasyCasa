@@ -9,7 +9,27 @@ export const DESK_STAGES = [
   'next_step_agreed',
   'won',
   'lost',
+  'handed_off',
 ] as const;
+
+export const FRONT_DESK_STAGES = [
+  'new',
+  'qualified',
+  'owner_assigned',
+  'callback_booked',
+  'human_spoke',
+  'next_step_agreed',
+] as const;
+
+export const EXIT_STAGES = ['won', 'lost', 'handed_off'] as const;
+
+export function isExitStage(stage: string): boolean {
+  return (EXIT_STAGES as readonly string[]).includes(stage);
+}
+
+export function isFrontDeskStage(stage: string): boolean {
+  return (FRONT_DESK_STAGES as readonly string[]).includes(stage);
+}
 
 export type DeskStage = (typeof DESK_STAGES)[number];
 

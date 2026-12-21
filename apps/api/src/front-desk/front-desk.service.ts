@@ -6,13 +6,16 @@ import type { Db } from '../db/drizzle';
 import {
   asteReportUnlocks,
   callbackRequests,
+  crmActivities,
   crmContacts,
   crmOwnerProfiles,
   crmSeekerProfiles,
+  users,
   waIntakeLeads,
 } from '../db/schema';
 import type { DeskGrant } from '../callbacks/callbacks.desk-grant';
-import { consultBooked, isDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
+import { automaticStageLocked, handoffNoteText, missingHandoff } from './desk-handoff';
+import { consultBooked, isDeskStage, isExitStage, isFrontDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
 
 function grantOk(grant: DeskGrant | null): grant is DeskGrant {
   return Boolean(grant && grant.line === 'easycasa' && (grant.role === 'admin' || grant.role === 'agent'));
@@ -81,7 +84,9 @@ export class FrontDeskService {
         createdAt: contact.createdAt,
       });
       const stored = String(contact.deskStage || '');
+      const stage = stored || mapped.deskStage;
       const hidden = stored ? false : mapped.hidden;
+      const exit = isExitStage(stage);
       if (hidden) hiddenCount += 1;
       const row = {
         id: contact.id,
@@ -89,7 +94,7 @@ export class FrontDeskService {
         name: contact.fullName || '',
         phone_masked: maskPhone(contact.phone),
         source: contact.source || '',
-        desk_stage: stored || mapped.deskStage,
+        desk_stage: stage,
         desk_won_type: contact.deskWonType || mapped.deskWonType || '',
         desk_lost_reason: contact.deskLostReason || mapped.deskLostReason || '',
         desk_owner: contact.deskOwner || '',
@@ -109,11 +114,27 @@ export class FrontDeskService {
         intake: intakeByContact.get(contact.id) || [],
         desk_stage_changed_at: contact.deskStageChangedAt || null,
         updated_at: contact.updatedAt || null,
+        handed_off_at: contact.deskHandedOffAt || null,
+        handed_to: contact.deskHandedTo || '',
+        read_only: exit,
+        portal: exit ? 'Easy Casa' : '',
+        portal_owner: '',
+        portal_href: exit ? `https://admin.easycasaita.com/#crm/contacts/${contact.id}` : '',
       };
-      if (!q && hidden) continue;
+      if (!q && (hidden || exit || !isFrontDeskStage(stage))) continue;
       if (q) {
         const hay = `${row.name} ${row.phone_masked} ${row.source} ${row.desk_language}`.toLowerCase();
         if (!hay.includes(q) && !String(contact.phone || '').includes(q)) continue;
+        if (hidden || exit || !isFrontDeskStage(stage)) {
+          row.read_only = true;
+          row.portal = 'Easy Casa';
+          row.portal_href = `https://admin.easycasaita.com/#crm/contacts/${contact.id}`;
+          const ownerId = contact.deskHandedTo || contact.ownerAdminId || '';
+          if (ownerId) {
+            const [owner] = await this.db.select({ displayName: users.displayName }).from(users).where(eq(users.id, ownerId));
+            row.portal_owner = owner?.displayName || '';
+          }
+        }
       }
       leads.push(row);
     }
@@ -127,10 +148,14 @@ export class FrontDeskService {
     if (!contact) return { status: 404, body: { ok: false, error: 'missing' } };
     const nextStage = body.desk_stage == null ? contact.deskStage : String(body.desk_stage);
     if (nextStage && !isDeskStage(nextStage)) return { status: 400, body: { ok: false, error: 'bad-stage' } };
+    if (body.desk_stage === 'won' || body.desk_stage === 'handed_off') {
+      return { status: 400, body: { ok: false, error: 'portal-only' } };
+    }
+    if (isExitStage(String(contact.deskStage || '')) && body.desk_stage != null && body.desk_stage !== contact.deskStage) {
+      return { status: 409, body: { ok: false, error: 'exit-locked' } };
+    }
     const lostReason = body.desk_lost_reason == null ? contact.deskLostReason : String(body.desk_lost_reason);
-    const wonType = body.desk_won_type == null ? contact.deskWonType : String(body.desk_won_type);
     if (nextStage === 'lost' && !lostReason.trim()) return { status: 400, body: { ok: false, error: 'lost-reason-required' } };
-    if (nextStage === 'won' && !wonType.trim()) return { status: 400, body: { ok: false, error: 'won-type-required' } };
     const patch: Partial<typeof crmContacts.$inferInsert> = {
       deskMigrated: false,
       updatedAt: new Date(),
@@ -143,8 +168,9 @@ export class FrontDeskService {
     if (body.desk_owner != null) patch.deskOwner = String(body.desk_owner);
     if (body.desk_next_action != null) patch.deskNextAction = String(body.desk_next_action);
     if (body.desk_notes != null) patch.deskNotes = String(body.desk_notes).slice(0, 1000);
+    if (body.desk_language != null) patch.deskLanguage = String(body.desk_language).slice(0, 40);
+    if (body.desk_topic != null) patch.deskTopic = String(body.desk_topic).slice(0, 40);
     if (body.desk_lost_reason != null) patch.deskLostReason = lostReason;
-    if (body.desk_won_type != null) patch.deskWonType = wonType;
     await this.db.update(crmContacts).set(patch).where(eq(crmContacts.id, id));
     return { status: 200, body: { ok: true, id, desk_stage: nextStage } };
   }
@@ -154,6 +180,17 @@ export class FrontDeskService {
     const name = String(body.name || '').trim();
     const phone = String(body.phone || '').trim();
     if (!name || !phone) return { status: 400, body: { ok: false, error: 'name-and-phone' } };
+    const phoneSuffix = suffix(phone);
+    const existing = await this.db.select({
+      id: crmContacts.id,
+      phone: crmContacts.phone,
+      deskStage: crmContacts.deskStage,
+    }).from(crmContacts).where(isNull(crmContacts.deletedAt));
+    const match = existing.find((row) => suffix(row.phone) === phoneSuffix);
+    if (match && isExitStage(String(match.deskStage || ''))) {
+      return { status: 200, body: { ok: true, id: match.id, created: false, read_only: true } };
+    }
+    if (match) return { status: 200, body: { ok: true, id: match.id, created: false } };
     const [created] = await this.db.insert(crmContacts).values({
       fullName: name,
       phone,
@@ -177,10 +214,22 @@ export class FrontDeskService {
       id: crmContacts.id,
       phone: crmContacts.phone,
       deskStage: crmContacts.deskStage,
+      userId: crmContacts.userId,
+      updatedAt: crmContacts.updatedAt,
+      createdAt: crmContacts.createdAt,
     }).from(crmContacts).where(isNull(crmContacts.deletedAt));
     const match = contacts.find((row) => suffix(row.phone) === phone);
     if (!match) return { status: 404, body: { ok: false, error: 'missing' } };
-    if (match.deskStage === 'won' || match.deskStage === 'lost') {
+    const unlocks = match.userId
+      ? await this.db.select({ userId: asteReportUnlocks.userId }).from(asteReportUnlocks).where(eq(asteReportUnlocks.userId, match.userId))
+      : [];
+    const mapped = mapEasyCasaContact({
+      legendaReport: unlocks.length > 0,
+      updatedAt: match.updatedAt,
+      createdAt: match.createdAt,
+      translated: true,
+    });
+    if (automaticStageLocked(String(match.deskStage || '')) || (!match.deskStage && isExitStage(mapped.deskStage))) {
       return { status: 200, body: { ok: true, skipped: 'closed' } };
     }
     await this.db.update(crmContacts).set({
@@ -191,5 +240,145 @@ export class FrontDeskService {
       updatedAt: new Date(),
     }).where(eq(crmContacts.id, match.id));
     return { status: 200, body: { ok: true, id: match.id, desk_stage: 'human_spoke' } };
+  }
+
+  private async shownStage(
+    contact: { id: string; deskStage?: string | null; userId?: string | null; phone?: string | null; updatedAt?: Date | null; createdAt?: Date | null },
+    translatedRaw: string,
+  ): Promise<string> {
+    const stored = String(contact.deskStage || '');
+    if (stored) return stored;
+    const callbacks = await this.db.select({ status: callbackRequests.status }).from(callbackRequests).where(eq(callbackRequests.contactId, contact.id));
+    const unlocks = contact.userId
+      ? await this.db.select({ userId: asteReportUnlocks.userId }).from(asteReportUnlocks).where(eq(asteReportUnlocks.userId, contact.userId))
+      : [];
+    const translated = new Set(translatedRaw.split(',').map((item) => suffix(item)).filter(Boolean));
+    return mapEasyCasaContact({
+      legendaReport: unlocks.length > 0,
+      consultBooked: consultBooked(false),
+      callbackStatuses: callbacks.map((row) => row.status),
+      translated: translated.has(suffix(contact.phone)),
+      updatedAt: contact.updatedAt,
+      createdAt: contact.createdAt,
+    }).deskStage;
+  }
+
+  async handoffOwners(grant: DeskGrant | null) {
+    if (!grantOk(grant)) return { status: 403, body: { ok: false, error: 'no-access' } };
+    const rows = await this.db.select({
+      id: users.id,
+      displayName: users.displayName,
+      email: users.email,
+    }).from(users).where(eq(users.role, 'admin'));
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        line_id: 'easycasa',
+        owners: rows.map((row) => ({
+          id: row.id,
+          name: row.displayName || row.email || row.id,
+          email: String(row.email || '').toLowerCase(),
+          kind: 'admin',
+        })),
+      },
+    };
+  }
+
+  async handoff(grant: DeskGrant | null, id: string, body: Record<string, unknown>) {
+    if (!grantOk(grant)) return { status: 403, body: { ok: false, error: 'no-access' } };
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return { status: 404, body: { ok: false, error: 'missing' } };
+    const [contact] = await this.db.select().from(crmContacts).where(and(eq(crmContacts.id, id), isNull(crmContacts.deletedAt)));
+    if (!contact) return { status: 404, body: { ok: false, error: 'missing' } };
+    if (contact.deskStage === 'handed_off') {
+      return { status: 200, body: { ok: true, id, desk_stage: 'handed_off', idempotent: true } };
+    }
+    const stage = await this.shownStage(contact, String(body.translated || ''));
+    if (isExitStage(stage) || isExitStage(String(contact.deskStage || ''))) {
+      return { status: 409, body: { ok: false, error: 'exit-locked' } };
+    }
+    const language = body.desk_language == null ? contact.deskLanguage : String(body.desk_language).slice(0, 40);
+    const topic = body.desk_topic == null ? contact.deskTopic : String(body.desk_topic).slice(0, 40);
+    const missing = missingHandoff({ deskStage: stage, deskLanguage: language, deskTopic: topic }, body);
+    if (missing.length) return { status: 400, body: { ok: false, error: 'handoff-blocked', missing } };
+    const handedTo = String(body.handed_to || '');
+    const [owner] = await this.db.select().from(users).where(and(eq(users.id, handedTo), eq(users.role, 'admin')));
+    if (!owner) return { status: 400, body: { ok: false, error: 'owner-not-on-line' } };
+    const note = String(body.note || '').trim();
+    try {
+      await this.db.transaction(async (tx) => {
+        await tx.update(crmContacts).set({
+          deskLanguage: language,
+          deskTopic: topic,
+          deskStage: 'handed_off',
+          deskStageChangedAt: new Date(),
+          deskStageChangedBy: grant.id,
+          deskHandedOffAt: new Date(),
+          deskHandedOffBy: grant.id,
+          deskHandedTo: owner.id,
+          deskHandoffNote: note,
+          deskStageBeforeHandoff: stage || contact.deskStage || '',
+          deskOwnerAdminBeforeHandoff: contact.ownerAdminId || '',
+          ownerAdminId: owner.id,
+          deskMigrated: false,
+          updatedAt: new Date(),
+        }).where(eq(crmContacts.id, id));
+        await tx.insert(crmActivities).values({
+          contactId: id,
+          type: 'note',
+          body: handoffNoteText(note, topic, language),
+          actorAdminId: owner.id,
+        });
+      });
+    } catch {
+      return { status: 500, body: { ok: false, error: 'handoff-failed' } };
+    }
+    return {
+      status: 200,
+      body: { ok: true, id, desk_stage: 'handed_off', handed_to_name: owner.displayName || owner.email || '' },
+    };
+  }
+
+  async returnToDesk(
+    id: string,
+    reasonRaw: unknown,
+    actor: { deskAdmin?: boolean; deskId?: string; portalUserId?: string; crmAdmin?: boolean },
+  ) {
+    const reason = String(reasonRaw || '').trim();
+    if (!reason) return { status: 400, body: { ok: false, error: 'reason-required' } };
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return { status: 404, body: { ok: false, error: 'missing' } };
+    const [contact] = await this.db.select().from(crmContacts).where(and(eq(crmContacts.id, id), isNull(crmContacts.deletedAt)));
+    if (!contact) return { status: 404, body: { ok: false, error: 'missing' } };
+    if (contact.deskStage !== 'handed_off') return { status: 409, body: { ok: false, error: 'not-handed-off' } };
+    const portalUserId = String(actor.portalUserId || '');
+    const allowed = Boolean(actor.deskAdmin) || portalUserId === String(contact.deskHandedTo || '');
+    if (!allowed) return { status: 403, body: { ok: false, error: 'not-receiving-owner' } };
+    const previousStage = contact.deskStageBeforeHandoff || 'qualified';
+    const previousOwner = contact.deskOwnerAdminBeforeHandoff || null;
+    const actorId = actor.deskId || portalUserId || 'portal';
+    try {
+      await this.db.transaction(async (tx) => {
+        await tx.update(crmContacts).set({
+          deskStage: previousStage,
+          deskStageChangedAt: new Date(),
+          deskStageChangedBy: actorId,
+          ownerAdminId: previousOwner && /^[0-9a-f-]{36}$/i.test(previousOwner) ? previousOwner : null,
+          deskHandedTo: '',
+          deskHandoffReturnedAt: new Date(),
+          deskHandoffReturnedBy: actorId,
+          deskHandoffReturnedReason: reason.slice(0, 500),
+          updatedAt: new Date(),
+        }).where(eq(crmContacts.id, id));
+        await tx.insert(crmActivities).values({
+          contactId: id,
+          type: 'note',
+          body: `Returned to front desk. ${reason}`.slice(0, 500),
+          actorAdminId: portalUserId || null,
+        });
+      });
+    } catch {
+      return { status: 500, body: { ok: false, error: 'return-failed' } };
+    }
+    return { status: 200, body: { ok: true, id, desk_stage: previousStage } };
   }
 }

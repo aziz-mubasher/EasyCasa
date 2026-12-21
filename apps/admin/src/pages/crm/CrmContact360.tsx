@@ -89,6 +89,21 @@ export function CrmContact360({
       <button type="button" className="btn btn--sm" onClick={onBack}>
         ← Contacts
       </button>
+      {contact.deskStage === 'handed_off' ? (
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => {
+            const reason = window.prompt('Riporta al front desk');
+            if (!reason) return;
+            void api.crmReturnFrontDesk(contactId, reason).then(() => {
+              void qc.invalidateQueries({ queryKey: ['crm', 'contact', contactId] });
+            });
+          }}
+        >
+          Riporta al front desk
+        </button>
+      ) : null}
       <header className="crm-360__head">
         <div>
           <h1>{contact.fullName}</h1>
