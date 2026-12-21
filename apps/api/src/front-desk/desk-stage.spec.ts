@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isExitStage, isFrontDeskStage, mapEasyCasaContact } from './desk-stage';
+import { frontDeskVisible, isExitStage, isFrontDeskStage, mapEasyCasaContact } from './desk-stage';
 
 describe('Easy Casa Front Desk mapping', () => {
   it('maps a Legenda report to won', () => {
@@ -37,5 +37,10 @@ describe('Easy Casa Front Desk mapping', () => {
     expect(isExitStage('handed_off')).toBe(true);
     expect(isFrontDeskStage('qualified')).toBe(true);
     expect(isFrontDeskStage('handed_off')).toBe(false);
+    expect(frontDeskVisible('qualified', false)).toBe(true);
+    expect(frontDeskVisible('won', false)).toBe(false);
+    expect(frontDeskVisible('lost', false)).toBe(false);
+    expect(frontDeskVisible('handed_off', false)).toBe(false);
+    expect(frontDeskVisible('', true)).toBe(false);
   });
 });

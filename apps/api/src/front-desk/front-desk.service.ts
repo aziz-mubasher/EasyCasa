@@ -15,7 +15,7 @@ import {
 } from '../db/schema';
 import type { DeskGrant } from '../callbacks/callbacks.desk-grant';
 import { automaticStageLocked, handoffNoteText, missingHandoff } from './desk-handoff';
-import { consultBooked, isDeskStage, isExitStage, isFrontDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
+import { consultBooked, frontDeskVisible, isDeskStage, isExitStage, isFrontDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
 
 function grantOk(grant: DeskGrant | null): grant is DeskGrant {
   return Boolean(grant && grant.line === 'easycasa' && (grant.role === 'admin' || grant.role === 'agent'));
@@ -121,7 +121,7 @@ export class FrontDeskService {
         portal_owner: '',
         portal_href: exit ? `https://admin.easycasaita.com/#crm/contacts/${contact.id}` : '',
       };
-      if (!q && (hidden || exit || !isFrontDeskStage(stage))) continue;
+      if (!q && !frontDeskVisible(stage, hidden)) continue;
       if (q) {
         const hay = `${row.name} ${row.phone_masked} ${row.source} ${row.desk_language}`.toLowerCase();
         if (!hay.includes(q) && !String(contact.phone || '').includes(q)) continue;

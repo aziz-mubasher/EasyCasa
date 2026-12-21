@@ -31,6 +31,10 @@ export function isFrontDeskStage(stage: string): boolean {
   return (FRONT_DESK_STAGES as readonly string[]).includes(stage);
 }
 
+export function frontDeskVisible(stage: string, hidden: boolean): boolean {
+  return !hidden && isFrontDeskStage(stage);
+}
+
 export type DeskStage = (typeof DESK_STAGES)[number];
 
 export const OPEN_CALLBACK = new Set(['requested', 'held', 'confirmed']);
