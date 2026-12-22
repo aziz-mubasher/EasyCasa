@@ -2,6 +2,7 @@
 
 import type { ApiConfig } from '../config';
 import { conversationPhone, digits } from './desk-conversation-rules';
+import { chatLastAt } from './desk-live-rules';
 
 const LIST_TTL_MS = 60 * 1000;
 
@@ -48,10 +49,11 @@ export async function listWhatsappChats(config: ApiConfig, now = Date.now()): Pr
   const raw = Array.isArray(data?.conversations) ? data!.conversations as Array<Record<string, unknown>> : [];
   const rows = raw.map((row) => {
     const start = Number(row.start_time_unix_secs || 0);
+    const duration = Number(row.call_duration_secs || 0);
     return {
       conversation_id: String(row.conversation_id || ''),
       phone: conversationPhone(row),
-      at: start ? new Date(start * 1000).toISOString() : '',
+      at: chatLastAt(start, duration),
       message_count: Number(row.message_count || 0),
       language: String(row.main_language || ''),
       summary: String(row.call_summary_title || 'WhatsApp'),
