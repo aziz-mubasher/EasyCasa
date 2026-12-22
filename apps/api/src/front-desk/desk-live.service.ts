@@ -108,7 +108,7 @@ export class DeskLiveService {
       const stage = stored || mapped.deskStage;
       const hidden = stored ? false : mapped.hidden;
       if (!frontDeskVisible(stage, hidden)) continue;
-      const status = liveStatus(item);
+      const status = liveStatus({ ...item, now });
       rows.push({
         id: 'chat:' + contact.id,
         kind: 'chat',
@@ -124,6 +124,7 @@ export class DeskLiveService {
         window_open: windowOpen(item.windowExpiresAt, now),
         desk_stage: stage,
         can_take_over: false,
+        reply_open: false,
       });
     }
     rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -143,6 +144,9 @@ export class DeskLiveService {
     const action = String(body.action || '');
     if (action === 'take_over' || action === 'give_back') {
       return { status: 409, body: { ok: false, error: 'takeover-unavailable' } };
+    }
+    if (action === 'send') {
+      return { status: 409, body: { ok: false, error: 'reply-unavailable' } };
     }
     if (action !== 'send') return { status: 400, body: { ok: false, error: 'unknown-action' } };
     const leadId = String(body.lead_id || '');
