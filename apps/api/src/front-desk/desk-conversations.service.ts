@@ -205,10 +205,17 @@ export class DeskConversationsService {
 
   async transcript(grant: DeskGrant | null, body: Record<string, unknown>) {
     if (!grantOk(grant)) return { status: 403, body: { ok: false, error: 'no-access' } };
-    const contact = await this.contact(String(body.lead_id || ''));
-    if (!contact) return { status: 404, body: { ok: false, error: 'missing' } };
-    const entryId = String(body.entry_id || '');
     const conversationId = String(body.conversation_id || '').trim();
+    const contact = await this.contact(String(body.lead_id || ''));
+    if (!contact) {
+      if (!conversationId) return { status: 404, body: { ok: false, error: 'missing' } };
+      const [orphan] = await this.db.select().from(voiceCalls).where(eq(voiceCalls.conversationId, conversationId));
+      const [orphanWa] = await this.db.select().from(waVoiceCalls).where(eq(waVoiceCalls.conversationId, conversationId));
+      const owns = Boolean((orphan && lineOwnsCalled(orphan.calledNumber)) || orphanWa);
+      if (!owns) return { status: 404, body: { ok: false, error: 'missing' } };
+      return this.voiceTranscript(conversationId, orphan, orphanWa);
+    }
+    const entryId = String(body.entry_id || '');
     const wa = this.waId(contact.phone);
 
     if (entryId.startsWith('inbox:')) {
@@ -244,6 +251,14 @@ export class DeskConversationsService {
       || (waCall && waCall.waId === wa),
     );
     if (!belongs) return { status: 404, body: { ok: false, error: 'missing' } };
+    return this.voiceTranscript(conversationId, call, waCall);
+  }
+
+  private async voiceTranscript(
+    conversationId: string,
+    call: typeof voiceCalls.$inferSelect | undefined,
+    waCall: typeof waVoiceCalls.$inferSelect | undefined,
+  ) {
     if ((call && isSilviTransfer(call as unknown as Record<string, unknown>)) || (waCall && isSilviTransfer({ summary: waCall.summary }))) {
       return { status: 200, body: { ok: true, kind: 'voice', conversation_id: conversationId, silvi_transfer: true, summary: SILVI_LABEL, turns: [], audio: 'silvi' } };
     }
