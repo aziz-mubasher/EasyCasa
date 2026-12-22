@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   callFlags,
   calledChip,
+  channelFromCalled,
+  channelsForLead,
   dedupeMessages,
   filterCallLog,
   isSilviTransfer,
@@ -24,6 +26,10 @@ describe('Easy Casa Front Desk conversation rules', () => {
   it('flags a 10 second 030 call as short', () => {
     expect(callFlags({ durationSecs: 10 })).toEqual(['short']);
     expect(calledChip('390308995528')).toBe('Locale 030 899 5528');
+    expect(channelFromCalled('390308995528')).toBe('local_030');
+    expect(channelFromCalled('393793306605')).toBe('whatsapp_call');
+    expect(channelsForLead({ calledNumbers: ['390308995528'], hasWhatsappCall: true })).toEqual(['whatsapp_call', 'local_030']);
+    expect(channelsForLead({})).toEqual(['form_other']);
   });
 
   it('treats a Silvi transfer as a label-only call', () => {
