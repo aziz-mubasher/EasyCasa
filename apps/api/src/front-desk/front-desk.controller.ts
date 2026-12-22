@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   HttpException,
   Param,
   Patch,
@@ -107,6 +108,7 @@ export class FrontDeskController {
   }
 
   @Post('contact-check')
+  @HttpCode(200)
   async contactCheck(
     @Headers('authorization') header: string | undefined,
     @Body() body: Record<string, unknown>,
