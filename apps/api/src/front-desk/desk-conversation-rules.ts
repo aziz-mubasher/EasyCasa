@@ -27,6 +27,34 @@ export function calledChip(number: unknown): string {
   return '';
 }
 
+export const CHANNEL_ORDER = ['whatsapp_chat', 'whatsapp_call', 'local_030', 'translated', 'form_other'] as const;
+export type DeskChannel = (typeof CHANNEL_ORDER)[number];
+
+export function channelFromCalled(number: unknown): DeskChannel | '' {
+  const raw = digits(number);
+  if (raw.endsWith('5528')) return 'local_030';
+  if (raw.endsWith('6605')) return 'whatsapp_call';
+  return '';
+}
+
+export function channelsForLead(input: {
+  calledNumbers?: unknown[];
+  hasChat?: boolean;
+  hasWhatsappCall?: boolean;
+  translated?: boolean;
+} = {}): DeskChannel[] {
+  const found = new Set<DeskChannel>();
+  if (input.hasChat) found.add('whatsapp_chat');
+  if (input.hasWhatsappCall) found.add('whatsapp_call');
+  for (const number of input.calledNumbers || []) {
+    const channel = channelFromCalled(number);
+    if (channel) found.add(channel);
+  }
+  if (input.translated) found.add('translated');
+  if (!found.size) found.add('form_other');
+  return CHANNEL_ORDER.filter((key) => found.has(key));
+}
+
 export function isSilviTransfer(call: Record<string, unknown> = {}): boolean {
   const called = digits(call.calledNumber || call.numberCalled || call.called_number);
   if (called.endsWith('5545')) return true;

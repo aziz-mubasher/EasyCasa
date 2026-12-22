@@ -13,10 +13,12 @@ import {
   users,
   voiceCalls,
   waIntakeLeads,
+  waVoiceCalls,
 } from '../db/schema';
 import type { DeskGrant } from '../callbacks/callbacks.desk-grant';
 import { formatPhone, languageLogText, preferredLanguage, toE164, usableLanguage } from './desk-contact';
 import { automaticStageLocked, handoffNoteText, missingHandoff } from './desk-handoff';
+import { channelsForLead } from './desk-conversation-rules';
 import { consultBooked, frontDeskVisible, isDeskStage, isExitStage, isFrontDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
 
 function grantOk(grant: DeskGrant | null): grant is DeskGrant {
@@ -59,16 +61,36 @@ export class FrontDeskService {
       contactId: voiceCalls.contactId,
       language: voiceCalls.language,
       createdAt: voiceCalls.createdAt,
+      calledNumber: voiceCalls.calledNumber,
+      callerNumber: voiceCalls.callerNumber,
     }).from(voiceCalls);
+    const waCalls = await this.db.select({
+      leadId: waVoiceCalls.leadId,
+      waId: waVoiceCalls.waId,
+    }).from(waVoiceCalls);
     const langByContact = new Map<string, LangHit>();
     for (const row of callbacks) {
       if (!row.contactId) continue;
       rememberLanguage(langByContact, row.contactId, 'callback', row.callbackLanguage, row.updatedAt || row.createdAt);
     }
+    const calledByContact = new Map<string, string[]>();
+    const calledByPhone = new Map<string, string[]>();
     for (const row of calls) {
-      if (!row.contactId) continue;
-      rememberLanguage(langByContact, row.contactId, 'call', row.language, row.createdAt);
+      if (row.contactId) {
+        rememberLanguage(langByContact, row.contactId, 'call', row.language, row.createdAt);
+        const list = calledByContact.get(row.contactId) || [];
+        list.push(row.calledNumber || '');
+        calledByContact.set(row.contactId, list);
+      }
+      const phone = suffix(row.callerNumber);
+      if (phone) {
+        const list = calledByPhone.get(phone) || [];
+        list.push(row.calledNumber || '');
+        calledByPhone.set(phone, list);
+      }
     }
+    const waCallLeads = new Set(waCalls.map((row) => row.leadId).filter(Boolean) as string[]);
+    const waCallPhones = new Set(waCalls.map((row) => suffix(row.waId)).filter(Boolean));
     const unlocks = await this.db.select({ userId: asteReportUnlocks.userId }).from(asteReportUnlocks);
     const seekers = await this.db.select({
       contactId: crmSeekerProfiles.contactId,
@@ -106,13 +128,23 @@ export class FrontDeskService {
     const leads = [];
     let hiddenCount = 0;
     for (const contact of contacts) {
+      const isTranslated = translated.has(suffix(contact.phone));
       const mapped = mapEasyCasaContact({
         legendaReport: Boolean(contact.userId && legendaUsers.has(contact.userId)),
         consultBooked: consultBooked(false),
         callbackStatuses: callbacksByContact.get(contact.id) || [],
-        translated: translated.has(suffix(contact.phone)),
+        translated: isTranslated,
         updatedAt: contact.updatedAt,
         createdAt: contact.createdAt,
+      });
+      const phoneKey = suffix(contact.phone);
+      const channels = channelsForLead({
+        calledNumbers: [
+          ...(calledByContact.get(contact.id) || []),
+          ...(calledByPhone.get(phoneKey) || []),
+        ],
+        hasWhatsappCall: waCallLeads.has(contact.id) || waCallPhones.has(phoneKey),
+        translated: isTranslated,
       });
       const stored = String(contact.deskStage || '');
       const stage = stored || mapped.deskStage;
@@ -145,6 +177,7 @@ export class FrontDeskService {
         desk_topic: contact.deskTopic || '',
         desk_last_agent: contact.deskLastAgent || '',
         desk_sources: contact.deskSources || [],
+        channels,
         desk_migrated: Boolean(contact.deskMigrated),
         desk_notes: contact.deskNotes || '',
         hidden,
@@ -208,6 +241,11 @@ export class FrontDeskService {
     }
     if (body.desk_owner != null) patch.deskOwner = String(body.desk_owner);
     if (body.desk_next_action != null) patch.deskNextAction = String(body.desk_next_action);
+    if (body.desk_next_action_due != null) {
+      const due = String(body.desk_next_action_due || '').trim();
+      const parsed = due ? new Date(due) : null;
+      patch.deskNextActionDue = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+    }
     if (body.desk_notes != null) patch.deskNotes = String(body.desk_notes).slice(0, 1000);
     const previousLanguage = usableLanguage(contact.deskLanguage);
     if (body.desk_language != null) patch.deskLanguage = usableLanguage(body.desk_language);
