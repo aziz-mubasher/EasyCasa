@@ -19,6 +19,7 @@ import type { ApiConfig } from '../config';
 import { InjectConfig } from '../config/inject-config.decorator';
 import { readDeskGrant, type DeskGrant } from '../callbacks/callbacks.desk-grant';
 import { DeskConversationsService } from './desk-conversations.service';
+import { DeskLiveService } from './desk-live.service';
 import { FrontDeskService } from './front-desk.service';
 
 @Controller('desk/front-desk')
@@ -27,6 +28,7 @@ export class FrontDeskController {
   constructor(
     private readonly frontDesk: FrontDeskService,
     private readonly conversations: DeskConversationsService,
+    private readonly live: DeskLiveService,
     @InjectConfig() private readonly config: ApiConfig,
   ) {}
 
@@ -114,6 +116,21 @@ export class FrontDeskController {
     @Body() body: Record<string, unknown>,
   ) {
     return this.send(await this.frontDesk.contactCheck(this.grant(header), String(body?.lead_id || '')));
+  }
+
+  @Post('live')
+  @HttpCode(200)
+  async liveList(@Headers('authorization') header: string | undefined) {
+    return this.send(await this.live.list(this.grant(header)));
+  }
+
+  @Post('live-action')
+  @HttpCode(200)
+  async liveAction(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.live.action(this.grant(header), body || {}));
   }
 
   @Post('conversations')

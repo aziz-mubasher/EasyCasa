@@ -62,6 +62,6 @@ import { ConsultantVoiceService } from './voice/consultant-voice.service';
     VoiceRecordingStore,
     ConsultantVoiceService,
   ],
-  exports: [WhatsAppService, WhatsAppMessagesStore, VoiceCallsService, VoiceRecordingStore],
+  exports: [WhatsAppService, WhatsAppMessagesStore, WhatsAppCloudClient, VoiceCallsService, VoiceRecordingStore],
 })
 export class WhatsAppModule {}
