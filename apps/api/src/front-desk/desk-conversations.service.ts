@@ -29,9 +29,11 @@ import {
   grantOk,
   isSilviTransfer,
   lineOwnsCalled,
+  mergeWhatsappThread,
   sortNewest,
   stripSilviTurns,
 } from './desk-conversation-rules';
+import { chatTurns, chatsForPhone } from './desk-eleven-chats';
 import { suffix } from './desk-stage';
 
 const AUDIO_TTL_MS = 60 * 60 * 1000;
@@ -136,17 +138,25 @@ export class DeskConversationsService {
         at: row.sentAt,
       })),
     ]);
-    if (human.length) {
+    const agentChats = await chatsForPhone(this.config, contact.phone || '');
+    const agentMessages: Array<Record<string, unknown>> = [];
+    for (const chat of agentChats) {
+      agentMessages.push(...await chatTurns(this.config, chat.conversation_id));
+    }
+    const thread = mergeWhatsappThread(human, agentMessages);
+    if (thread.length) {
+      const newest = thread[thread.length - 1];
       entries.push({
         id: `inbox:${contact.id}`,
         kind: 'whatsapp',
-        source: 'human_whatsapp',
+        source: 'whatsapp_thread',
         chip: 'WhatsApp 6605',
-        at: human[0].at,
+        at: newest.at,
         agent: '',
-        language: contact.deskLanguage || contact.locale || '',
-        summary: String(human[0].body || 'WhatsApp'),
-        message_count: human.length,
+        language: contact.deskLanguage || contact.locale || agentChats[0]?.language || '',
+        summary: String(newest.body || 'WhatsApp'),
+        message_count: thread.length,
+        conversation_id: agentChats[0]?.conversation_id || '',
         silvi_transfer: false,
         audio: 'none',
       });
@@ -221,7 +231,7 @@ export class DeskConversationsService {
     if (entryId.startsWith('inbox:')) {
       const inbound = wa ? await this.db.select().from(waInboundMessages).where(eq(waInboundMessages.waId, wa)) : [];
       const outbound = wa ? await this.db.select().from(waThreadOutbound).where(eq(waThreadOutbound.waId, wa)) : [];
-      const messages = dedupeMessages([
+      const inbox = dedupeMessages([
         ...inbound.map((row) => ({
           id: row.id,
           provider_message_id: row.providerMessageId,
@@ -238,7 +248,12 @@ export class DeskConversationsService {
           template: row.templateName || '',
           at: row.sentAt,
         })),
-      ]).sort((a, b) => new Date(String(a.at)).getTime() - new Date(String(b.at)).getTime());
+      ]);
+      const agentMessages: Array<Record<string, unknown>> = [];
+      for (const chat of await chatsForPhone(this.config, contact.phone || '')) {
+        agentMessages.push(...await chatTurns(this.config, chat.conversation_id));
+      }
+      const messages = mergeWhatsappThread(inbox, agentMessages);
       return { status: 200, body: { ok: true, kind: 'whatsapp', messages, silvi_transfer: false } };
     }
 
