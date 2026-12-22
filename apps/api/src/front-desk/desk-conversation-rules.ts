@@ -135,6 +135,35 @@ export function filterCallLog(rows: Array<Record<string, unknown>>, filters: Rec
   });
 }
 
+export function normalizeChatText(value: unknown): string {
+  return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** Inbox copy wins. An ElevenLabs turn with the same direction and text is dropped. */
+export function mergeWhatsappThread(
+  inbox: Array<Record<string, unknown>> = [],
+  agent: Array<Record<string, unknown>> = [],
+): Array<Record<string, unknown>> {
+  const kept = inbox.filter((row) => String(row.body || row.text || '').trim());
+  const seen = new Set(kept.map((row) => `${row.direction === 'out' || row.role === 'agent' ? 'out' : 'in'}|${normalizeChatText(row.body || row.text)}`));
+  for (const row of agent) {
+    const text = String(row.body || row.text || '').trim();
+    if (!text) continue;
+    const direction = row.direction === 'out' || row.role === 'agent' ? 'out' : 'in';
+    const key = `${direction}|${normalizeChatText(text)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push({ ...row, direction, body: text });
+  }
+  return kept.sort((a, b) => new Date(String(a.at || 0)).getTime() - new Date(String(b.at || 0)).getTime());
+}
+
+export function conversationPhone(row: Record<string, unknown> = {}): string {
+  const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata as Record<string, unknown> : {};
+  const wa = meta.whatsapp && typeof meta.whatsapp === 'object' ? meta.whatsapp as Record<string, unknown> : {};
+  return digits(row.user_phone_number || wa.customer_phone_number || row.user_id || '');
+}
+
 export function grantOk(grant: { line?: string; role?: string } | null): boolean {
   return Boolean(grant && grant.line === 'easycasa' && (grant.role === 'admin' || grant.role === 'agent'));
 }

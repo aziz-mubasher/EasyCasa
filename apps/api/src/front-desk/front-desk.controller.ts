@@ -106,6 +106,14 @@ export class FrontDeskController {
     }));
   }
 
+  @Post('contact-check')
+  async contactCheck(
+    @Headers('authorization') header: string | undefined,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.send(await this.frontDesk.contactCheck(this.grant(header), String(body?.lead_id || '')));
+  }
+
   @Post('conversations')
   async conversationsList(
     @Headers('authorization') header: string | undefined,

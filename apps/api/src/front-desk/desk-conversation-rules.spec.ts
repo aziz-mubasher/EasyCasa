@@ -7,6 +7,7 @@ import {
   channelsForLead,
   dedupeMessages,
   filterCallLog,
+  mergeWhatsappThread,
   isSilviTransfer,
   lineOwnsCalled,
   stripSilviTurns,
@@ -48,6 +49,17 @@ describe('Easy Casa Front Desk conversation rules', () => {
       { conversation_id: 'conv_1', provider_message_id: 'wamid.1', body: 'again' },
     ]);
     expect(rows).toHaveLength(1);
+  });
+
+  it('lets the inbox copy win and keeps each message once', () => {
+    const merged = mergeWhatsappThread(
+      [{ direction: 'in', body: 'Ciao', at: '2026-12-20T16:26:00Z' }],
+      [
+        { direction: 'in', body: 'Ciao', at: '2026-12-20T16:26:02Z' },
+        { direction: 'out', role: 'agent', body: 'Buongiorno', at: '2026-12-20T16:26:05Z' },
+      ],
+    );
+    expect(merged.map((row) => row.body)).toEqual(['Ciao', 'Buongiorno']);
   });
 
   it('never returns a Banks chip on the Easy Casa log filter', () => {

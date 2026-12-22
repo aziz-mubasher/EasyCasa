@@ -12,13 +12,18 @@ import {
   crmSeekerProfiles,
   users,
   voiceCalls,
+  waInboundMessages,
   waIntakeLeads,
+  waThreadOutbound,
   waVoiceCalls,
 } from '../db/schema';
 import type { DeskGrant } from '../callbacks/callbacks.desk-grant';
 import { formatPhone, languageLogText, preferredLanguage, toE164, usableLanguage } from './desk-contact';
 import { automaticStageLocked, handoffNoteText, missingHandoff } from './desk-handoff';
 import { channelsForLead } from './desk-conversation-rules';
+import { chatsForPhone, listWhatsappChats } from './desk-eleven-chats';
+import type { ApiConfig } from '../config';
+import { InjectConfig } from '../config/inject-config.decorator';
 import { consultBooked, frontDeskVisible, isDeskStage, isExitStage, isFrontDeskStage, mapEasyCasaContact, suffix } from './desk-stage';
 
 function grantOk(grant: DeskGrant | null): grant is DeskGrant {
@@ -45,7 +50,10 @@ function rememberLanguage(map: Map<string, LangHit>, key: string, field: 'callba
 
 @Injectable()
 export class FrontDeskService {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    @InjectConfig() private readonly config: ApiConfig,
+  ) {}
 
   async list(grant: DeskGrant | null, query: { q?: string; translated?: string }) {
     if (!grantOk(grant)) return { status: 403, body: { ok: false, error: 'no-access' } };
@@ -91,6 +99,12 @@ export class FrontDeskService {
     }
     const waCallLeads = new Set(waCalls.map((row) => row.leadId).filter(Boolean) as string[]);
     const waCallPhones = new Set(waCalls.map((row) => suffix(row.waId)).filter(Boolean));
+    const inbound = await this.db.select({ waId: waInboundMessages.waId }).from(waInboundMessages);
+    const chatPhones = new Set(inbound.map((row) => suffix(row.waId)).filter(Boolean));
+    for (const chat of await listWhatsappChats(this.config)) {
+      const key = suffix(chat.phone);
+      if (key) chatPhones.add(key);
+    }
     const unlocks = await this.db.select({ userId: asteReportUnlocks.userId }).from(asteReportUnlocks);
     const seekers = await this.db.select({
       contactId: crmSeekerProfiles.contactId,
@@ -144,6 +158,7 @@ export class FrontDeskService {
           ...(calledByPhone.get(phoneKey) || []),
         ],
         hasWhatsappCall: waCallLeads.has(contact.id) || waCallPhones.has(phoneKey),
+        hasChat: chatPhones.has(phoneKey),
         translated: isTranslated,
       });
       const stored = String(contact.deskStage || '');
@@ -490,5 +505,63 @@ export class FrontDeskService {
       return { status: 500, body: { ok: false, error: 'return-failed' } };
     }
     return { status: 200, body: { ok: true, id, desk_stage: previousStage } };
+  }
+
+  /** Read-only. Used by the desk before a permission status or request. Creates nothing. */
+  async contactCheck(grant: DeskGrant | null, leadId: string) {
+    if (!grantOk(grant)) return { status: 403, body: { ok: false, error: 'no-access' } };
+    if (!/^[0-9a-f-]{36}$/i.test(leadId)) return { status: 404, body: { ok: false, error: 'missing' } };
+    const [contact] = await this.db.select().from(crmContacts).where(and(eq(crmContacts.id, leadId), isNull(crmContacts.deletedAt)));
+    if (!contact) return { status: 404, body: { ok: false, error: 'missing' } };
+    const mapped = mapEasyCasaContact({
+      updatedAt: contact.updatedAt,
+      createdAt: contact.createdAt,
+    });
+    const stage = String(contact.deskStage || '') || mapped.deskStage;
+    const hidden = contact.deskStage ? false : mapped.hidden;
+    const onBoard = frontDeskVisible(stage, hidden);
+    const phone = suffix(contact.phone);
+    const wa = String(contact.phone || '').replace(/\D/g, '');
+    const inbound = wa ? await this.db.select({
+      receivedAt: waInboundMessages.receivedAt,
+      windowExpiresAt: waInboundMessages.windowExpiresAt,
+      waId: waInboundMessages.waId,
+    }).from(waInboundMessages) : [];
+    const wroteInbox = inbound.some((row) => suffix(row.waId) === phone);
+    const outbound = wa ? await this.db.select({ waId: waThreadOutbound.waId }).from(waThreadOutbound) : [];
+    const wroteOut = outbound.some((row) => suffix(row.waId) === phone);
+    const calls = await this.db.select({
+      contactId: voiceCalls.contactId,
+      callerNumber: voiceCalls.callerNumber,
+      callbackPhone: voiceCalls.callbackPhone,
+      calledNumber: voiceCalls.calledNumber,
+    }).from(voiceCalls);
+    const called = calls.some((row) => (
+      (row.contactId === contact.id || suffix(row.callerNumber) === phone || suffix(row.callbackPhone) === phone)
+      && Boolean(row.calledNumber)
+    ));
+    const waCalls = await this.db.select({ waId: waVoiceCalls.waId, leadId: waVoiceCalls.leadId }).from(waVoiceCalls);
+    const waCalled = waCalls.some((row) => row.leadId === contact.id || suffix(row.waId) === phone);
+    const agentChats = await chatsForPhone(this.config, contact.phone || '');
+    const wroteOrCalled = wroteInbox || wroteOut || called || waCalled || agentChats.length > 0;
+    const latestWindow = inbound
+      .filter((row) => suffix(row.waId) === phone)
+      .map((row) => row.windowExpiresAt)
+      .sort((a, b) => b.getTime() - a.getTime())[0];
+    const windowOpen = Boolean(latestWindow && latestWindow.getTime() > Date.now())
+      || agentChats.some((chat) => chat.at && Date.now() - new Date(chat.at).getTime() < 24 * 60 * 60 * 1000);
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        lead_id: contact.id,
+        on_board: onBoard,
+        wrote_or_called: wroteOrCalled,
+        eligible: onBoard && wroteOrCalled,
+        language: usableLanguage(contact.deskLanguage) || usableLanguage(contact.locale) || '',
+        phone_e164: toE164(contact.phone),
+        window_open: windowOpen,
+      },
+    };
   }
 }
