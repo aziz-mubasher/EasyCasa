@@ -18,6 +18,7 @@ describe('Easy Casa Front Desk conversation rules', () => {
     expect(lineOwnsCalled('390308995545')).toBe(false);
     expect(lineOwnsCalled('+393792749294')).toBe(false);
     expect(lineOwnsCalled('')).toBe(false);
+    expect(lineOwnsCalled('390308995528')).toBe(true);
   });
 
   it('flags a 10 second 030 call as short', () => {
